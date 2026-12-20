@@ -1,0 +1,41 @@
+[hidden] { display: none !important }
+#stage { position:relative; background:#090b0c }
+#stage video { position:absolute; inset:0 }
+#deck, #tune, .pair { display:flex; gap:4px }
+#deck { flex-wrap:wrap; gap:8px; padding:12px; background:var(--surface-raised); align-items:center }
+#deck button, #remote button, #number {
+  border:1px solid var(--border); border-radius:10px; color:var(--text);
+  background:var(--surface-soft); font-weight:650; font-size:13px;
+  min-height:42px; min-width:40px; padding:0 10px; touch-action:manipulation;
+}
+#number { width:78px; background:var(--bg); font-size:16px }
+#deck button:hover, #remote button:active, #deck button.active { background:var(--accent-dim); color:var(--accent-bright) }
+#pairPhone, #deck #tune button, #remote #pad button:last-child { background:var(--accent); color:#15191c }
+#deck #pairPhone { color:var(--accent-bright); border-color:var(--accent) }
+#osd { position:absolute; top:12px; left:12px; max-width:90%; background:#090b0cde; color:white; border-radius:10px; padding:10px 16px; font-weight:700; pointer-events:none; overflow-wrap:anywhere }
+#stage.expanded, #stage:fullscreen { position:fixed; inset:0; width:100%; height:100%; z-index:20 }
+.cinema { overflow:hidden }
+.cinema #playerScreen { height:100%; width:100%; min-height:0; aspect-ratio:auto }
+.cinema #deck { position:absolute; top:10px; left:50%; transform:translateX(-50%); width:max-content; max-width:96%; border-radius:14px; justify-content:center; transition:opacity .18s }
+.cinema #osd { top:auto; bottom:20% }
+.cinema .quiet #deck { opacity:0; pointer-events:none }
+#pairing { text-align:center }
+#code img { width:min(290px,100%); image-rendering:pixelated }
+#remote { width:min(100%,440px); margin:auto; padding:14px }
+#remote header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; color:var(--accent); letter-spacing:1px }
+#remote section { padding:16px; margin-bottom:14px }
+#remote h1 { margin:7px 0; font-size:21px; overflow-wrap:anywhere }
+#feedback { color:var(--muted); font-size:14px }
+#remote fieldset, #pad { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border:none; padding:0; margin:0 }
+#remote fieldset:disabled { opacity:.4 }
+#remote button { min-height:clamp(45px,7dvh,68px); font-size:16px; padding:0 4px }
+#remote #leave { font-size:13px; min-height:38px; padding:0 12px }
+#remote [data-act=full] { grid-column:span 2 }
+#pad { grid-column:1/-1; margin-top:8px }
+#remote #pad button { font-size:21px; background:var(--surface) }
+@media(max-width:540px) {
+  #deck { justify-content:center; padding:8px; gap:6px }
+  #deck button { padding:0 7px }
+  #tune,.pair { flex-grow:1 }
+  #deck button { flex:1 0 auto }
+}

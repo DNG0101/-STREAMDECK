@@ -94,3 +94,14 @@ test("supports large playlists without losing duplicate display names", () => {
   assert.equal(channels.length, 10000);
   assert.equal(new Set(channels.map((channel) => channel.id)).size, 10000);
 });
+
+import { adjacent } from "../controls.js";
+test("channel stepping wraps inside the filtered view", () => {
+  const channels = [{ number: 1 }, { number: 5 }, { number: 40 }];
+  assert.equal(adjacent(channels, channels[0], -1).number, 40);
+  assert.equal(adjacent(channels, channels[2], 1).number, 1);
+  assert.equal(adjacent(channels, channels[1], 1).number, 40);
+  assert.equal(adjacent(channels, null, -1).number, 40);
+  assert.equal(adjacent(channels, {number: 10}, 1).number, 1);
+  assert.equal(adjacent([], null, 1), undefined);
+});

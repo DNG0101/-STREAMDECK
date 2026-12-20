@@ -1,3 +1,5 @@
+import { setupControls } from "./controls.js";
+let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
 export { parseM3U, parseExtinf };
@@ -61,6 +63,7 @@ function setText(selector, value) { const node = qs(selector); if (node) node.te
 
 function bootstrap() {
   bindEvents();
+  controls = setupControls(state, playChannel);
   updateCounts();
   updateDiagnostics();
   const startupUrl = getStartupPlaylistUrl();
@@ -117,6 +120,11 @@ function bindEvents() {
   qs("#retryButton").addEventListener("click", () => state.selectedChannel && playChannel(state.selectedChannel));
   qs("#copyUrlButton").addEventListener("click", copySelectedUrl);
   qs("#dismissMessage").addEventListener("click", () => { qs("#playerMessage").hidden = true; });
+  bindVideo();
+  bindHeader();
+}
+
+function bindVideo() {
   qs("#videoPlayer").addEventListener("loadstart", () => showPlayerLoading(true, "Loading stream…"));
   qs("#videoPlayer").addEventListener("loadedmetadata", () => {
     showPlayerLoading(false);
@@ -129,6 +137,9 @@ function bindEvents() {
   });
   qs("#videoPlayer").addEventListener("waiting", () => showPlayerLoading(true, "Buffering stream…"));
   qs("#videoPlayer").addEventListener("error", () => handleMediaError(qs("#videoPlayer").error));
+}
+
+function bindHeader() {
   qs("#themeToggle").addEventListener("click", toggleTheme);
   qs("#aboutButton").addEventListener("click", () => qs("#aboutDialog").showModal());
   qs("#closeAbout").addEventListener("click", () => qs("#aboutDialog").close());
@@ -194,6 +205,10 @@ function installPlaylist(parsedChannels, sourceText, baseUrl, loadToken, sourceL
   state.playlistUrl = sourceLabel;
   state.channels = channels;
   state.selectedChannel = null;
+  qs("#playerEmpty").hidden = false;
+  qs("#retryButton").disabled = qs("#copyUrlButton").disabled = true;
+  setText("#playerTitle", "Choose a channel to begin");
+  controls.refresh();
   state.selectedGroup = "all";
   state.selectedView = "all";
   state.searchTerm = "";
@@ -227,7 +242,8 @@ function reloadCurrentPlaylist() {
 }
 
 function prepareChannels(channels) {
-  return channels.map((channel) => ({
+  return channels.map((channel, index) => ({
+    number: index + 1,
     ...channel,
     searchText: normalizeSearch([channel.name, channel.group, channel.country, channel.language, channel.category, channel.tvgId].join(" "))
   }));
@@ -306,7 +322,7 @@ function createChannelItem(channel) {
   item.className = "channel-item" + (state.selectedChannel?.id === channel.id ? " selected" : "");
   item.setAttribute("role", "listitem");
   item.tabIndex = 0;
-  item.setAttribute("aria-label", `Play ${channel.name}`);
+  item.setAttribute("aria-label", `Play channel ${channel.number} ${channel.name}`);
   item.addEventListener("click", () => playChannel(channel));
   item.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -316,7 +332,7 @@ function createChannelItem(channel) {
   });
   const logo = createLogo(channel, false);
   const copy = document.createElement("span"); copy.className = "channel-copy";
-  const name = document.createElement("span"); name.className = "channel-name"; name.textContent = channel.name;
+  const name = document.createElement("span"); name.className = "channel-name"; name.textContent = `#${channel.number}  ${channel.name}`;
   const subtitle = document.createElement("span"); subtitle.className = "channel-subtitle"; subtitle.textContent = [channel.group, channel.country || channel.language].filter(Boolean).join(" · ");
   copy.append(name, subtitle);
   const favorite = document.createElement("button");
@@ -345,6 +361,7 @@ function createLogo(channel, large) {
 }
 
 async function playChannel(channel) {
+  if (!qs("#playlistProgress").hidden) return;
   const token = ++state.playbackToken;
   state.selectedChannel = channel;
   addRecent(channel.id);
@@ -355,7 +372,8 @@ async function playChannel(channel) {
   const currentLogo = qs("#playerLogo");
   if (currentLogo) currentLogo.replaceWith(createLogo(channel, true));
   setText("#playerEyebrow", "CONNECTING");
-  setText("#playerTitle", channel.name);
+  setText("#playerTitle", `#${channel.number}  ${channel.name}`);
+  controls.changed();
   setText("#playerMeta", [channel.group, channel.country, channel.language].filter(Boolean).join(" · ") || "External stream");
   qs("#retryButton").disabled = false;
   qs("#copyUrlButton").disabled = false;
@@ -455,6 +473,7 @@ function clearPlayer() {
   video.pause();
   video.removeAttribute("src");
   video.load();
+  if (controls.resetAudio()) bindVideo();
   showPlayerLoading(false);
   qs("#playerEmpty").hidden = Boolean(state.selectedChannel);
 }

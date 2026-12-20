@@ -71,3 +71,17 @@ npm test
 ```
 
 The browser matrix still depends on the browser and external stream providers. The test suite intentionally does not claim that a live third-party channel is permanently online. Native HLS, hls.js, progressive media, autoplay, CORS, mixed-content, codec, offline, and rapid-switching paths are implemented defensively, but live-provider behavior must still be checked in the target browser.
+
+## TV controls and optional remote
+
+Numbers start at 1 in playlist order. They stay fixed through filtering and may change if the provider reorders the playlist. Type a number and press Enter or wait 1.4 seconds. The CH # field and phone keypad use Go. Up/down step through the current view and wrap around. Left/right or −/+ adjust volume in 5% steps. M mutes and F toggles fullscreen.
+
+Boost adds 25 percentage points above normal maximum up to 200% gain. Start with low speaker volume. Boost resets on channel changes and requires Web Audio with same-origin media or a compatible MediaSource stream such as hls.js. External native streams may only support standard volume. Some devices reserve volume for hardware buttons.
+
+1. Start a channel on the player. Choose **Pair phone** and scan the private QR with the phone camera within two minutes.
+2. Keep both pages open. Either device can change channels and volume. **Fill screen** fills the browser window. Use **Fullscreen** on the player to hide browser chrome.
+3. Disconnect on either side. If the phone sleeps and loses the session, scan a fresh code.
+
+Pairing uses the public PeerJS signaling service and Google STUN. The one-time secret is in the QR URL fragment. Control commands and display state travel over a WebRTC data channel. Video and playlist URLs stay on the player. A direct route is required, so try the same Wi-Fi without client isolation. No TURN relay is configured. The local controls work without pairing services.
+
+The player workflow runs the unit suite and a two-page Chrome test with generated media, a QR decoder and simulated signaling. It does not depend on live broadcasters.
