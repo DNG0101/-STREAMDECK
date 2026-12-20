@@ -1,4 +1,4 @@
-import { join } from "./link.js";
+import { join } from "./link.js?v=tv2";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -15,11 +15,13 @@ const link = join({
     $("status").textContent = "CONNECTED";
   },
   receive(state) {
+    digits = state.digits || "";
+    $("feedback").classList.toggle("entering", !!digits);
     $("now").textContent = state.number ? "#" + state.number + "  " + state.name : "Choose a channel";
     summary = state.total + " channels  ·  Volume " + state.volume;
     key("toggle").textContent = state.paused ? "Play" : "Pause";
     key("mute").textContent = state.volume === "Muted" ? "Unmute" : "Mute";
-    key("full").textContent = state.full ? "Exit screen" : "Fill screen";
+    key("full").textContent = state.full ? "Exit screen" : "Fullscreen";
     feedback(state.note);
   },
   ended(reason) {
@@ -37,14 +39,8 @@ keys.onclick = e => {
   const button = e.target.closest("button");
   if (!button || !link?.connected) return;
   const action = button.dataset.act;
-  if (action) {
-    digits = "";
-    link.send({ action });
-  } else if (button.textContent === "Go") {
-    if (!digits) return feedback("Enter a channel number");
-    link.send({ action: "tune", number: Number(digits) });
-    digits = "";
-  } else if (button.textContent === "⌫") digits = digits.slice(0, -1);
-  else digits = (digits + button.textContent).slice(-7);
-  feedback();
+  if (action) return link.send({ action });
+  const value = button.textContent;
+  if (/^\d$/.test(value)) link.send({action: "digit", number: Number(value)});
+  else link.send({action: value === "⌫" ? "erase" : "clear"});
 };

@@ -1,4 +1,4 @@
-import { host } from "./link.js";
+import { host } from "./link.js?v=tv2";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -21,7 +21,7 @@ export function setupControls(state, play) {
     button("full").textContent = full() ? "⛶ Exit" : "⛶ Fullscreen";
     field.placeholder = channel ? "#" + channel.number : "CH #";
     link?.send({ name: channel?.name.slice(0, 160), number: channel?.number,
-      total: state.channels.length, volume, full: full(), paused: video.paused, note });
+      total: state.channels.length, digits, volume, full: full(), paused: video.paused, note });
   }
   function notify(text) {
     const out = $("osd");
@@ -95,28 +95,54 @@ export function setupControls(state, play) {
     }, 3200);
   }
   function resize() {
+    if (document.fullscreenElement === stage) stage.classList.remove("expanded");
+    $("maximize").hidden = !stage.classList.contains("expanded") || !document.fullscreenEnabled;
     document.body.classList.toggle("cinema", full());
     reveal();
     refresh();
   }
-  async function fullscreen(remote) {
+  async function fullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     else if (stage.classList.contains("expanded")) stage.classList.remove("expanded");
     else {
       try {
-        if (remote || !stage.requestFullscreen) stage.classList.add("expanded");
+        if (!document.fullscreenEnabled || !stage.requestFullscreen) stage.classList.add("expanded");
         else await stage.requestFullscreen();
       } catch { stage.classList.add("expanded"); }
     }
     resize();
   }
+  $("maximize").onclick = () => stage.requestFullscreen().catch(() => notify("Browser window filled"));
   document.addEventListener("fullscreenchange", resize);
   for (const e of ["pointermove", "pointerdown", "focusin", "focusout"]) stage.addEventListener(e, reveal);
-  function command(action, number, remote = false) {
+  // One timer on the player keeps phone, keyboard and input edits in sync.
+  function cancelEntry() {
     clearTimeout(digitTimer);
-    digits = "";
+    digits = field.value = "";
+    $("pending").hidden = true;
+  }
+  function enter(value) {
+    cancelEntry();
+    digits = field.value = value.replace(/[^0-9]/g, "").slice(0, 7);
+    if (digits) {
+      const out = $("pending");
+      out.textContent = "CH " + digits;
+      out.hidden = false;
+      for (const animation of out.getAnimations()) animation.currentTime = 0;
+      digitTimer = setTimeout(() => command("tune", Number(digits)), 4000);
+    }
+    refresh();
+  }
+  function command(action, number) {
     switch (action) {
+      case "digit":
+        if (Number.isInteger(number) && number >= 0 && number <= 9) enter(digits + number);
+        return;
+      case "erase": return enter(digits.slice(0, -1));
+      case "clear": return enter("");
       case "next": case "prev": case "tune": {
+        cancelEntry();
+        field.blur();
         if (!$("playlistProgress").hidden) return notify("Playlist loading…");
         const channel = action === "tune"
           ? Number.isSafeInteger(number) && state.channels[number - 1]
@@ -128,7 +154,7 @@ export function setupControls(state, play) {
       case "down": case "up": volume(level + (action === "up" ? 5 : -5)); break;
       case "boost": volume(Math.max(100, level) + 25); break;
       case "mute": video.muted = !video.muted; notify(video.muted ? "Muted" : level + "%"); break;
-      case "full": fullscreen(remote); break;
+      case "full": fullscreen(); break;
       case "toggle":
         if (!state.selectedChannel) return command("next");
         if (video.paused) video.play().catch(() => notify("Press play on the player"));
@@ -137,6 +163,7 @@ export function setupControls(state, play) {
     }
   }
   stage.querySelectorAll("[data-act]").forEach(b => b.onclick = () => command(b.dataset.act));
+  field.oninput = () => enter(field.value);
   $("tune").onsubmit = e => {
     e.preventDefault();
     command("tune", Number(field.value));
@@ -149,11 +176,11 @@ export function setupControls(state, play) {
     if (e.key === "Escape" && stage.classList.contains("expanded")) return command("full");
     if (/^\d$/.test(e.key)) {
       e.preventDefault();
-      digits = (digits + e.key).slice(-7);
-      notify("CH " + digits);
-      clearTimeout(digitTimer);
-      digitTimer = setTimeout(() => command("tune", Number(digits)), 1400);
-      return;
+      return enter(digits + e.key);
+    }
+    if (digits && (e.key === "Backspace" || e.key === "Delete")) {
+      e.preventDefault();
+      return command(e.key === "Backspace" ? "erase" : "clear");
     }
     if (digits && e.key === "Enter") {
       e.preventDefault();
@@ -176,8 +203,9 @@ export function setupControls(state, play) {
     dialog.onclose = () => { if (!link?.connected) link?.close(); };
     link = host({
       ready() { dialog.close(); pair.textContent = "Disconnect phone"; notify("Phone connected"); },
-      receive: data => command(data.action, data.number, true),
+      receive: data => command(data.action, data.number),
       ended(reason) {
+        cancelEntry();
         link = null;
         pair.textContent = "Pair phone";
         if (dialog.open) $("pairStatus").textContent = reason;
@@ -189,7 +217,8 @@ export function setupControls(state, play) {
     try { audio ||= new AudioContext(); audio.resume().catch(() => {}); } catch {}
   }
   window.addEventListener("pagehide", () => link?.close());
-  return { refresh, resetAudio, changed() {
+  return { refresh, resetAudio, cancelEntry, changed() {
+    cancelEntry();
     const ch = state.selectedChannel;
     notify("#" + ch.number + "  " + ch.name);
   } };

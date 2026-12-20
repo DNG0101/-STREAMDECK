@@ -1,4 +1,4 @@
-import { setupControls } from "./controls.js";
+import { setupControls } from "./controls.js?v=tv2";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
@@ -208,6 +208,7 @@ function installPlaylist(parsedChannels, sourceText, baseUrl, loadToken, sourceL
   qs("#playerEmpty").hidden = false;
   qs("#retryButton").disabled = qs("#copyUrlButton").disabled = true;
   setText("#playerTitle", "Choose a channel to begin");
+  controls.cancelEntry();
   controls.refresh();
   state.selectedGroup = "all";
   state.selectedView = "all";

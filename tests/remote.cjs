@@ -29,7 +29,17 @@ const click=(p,a)=>p.click('[data-act='+a+']');
 await click(t,'boost'); await t.waitForSelector('button.active[data-act=boost]');
 await click(t,'prev'); await click(t,'prev');
 assert.match(await t.innerText('#playerTitle'),/#3/);
-await click(t,'full'); await t.waitForFunction(()=>!!document.fullscreenElement); await click(t,'full');
+async function checkCover() {
+  await t.waitForFunction(()=>{
+    const v=document.querySelector('video'), rect=v.getBoundingClientRect();
+    return getComputedStyle(v).objectFit==='cover' && rect.width===innerWidth &&
+      rect.height===innerHeight && rect.x===0 && rect.y===0;
+  });
+}
+await click(t,'full'); await t.waitForFunction(()=>!!document.fullscreenElement);
+await checkCover();
+await click(t,'full');
+await t.waitForFunction(()=>!document.fullscreenElement);
 console.log('local pass');
 await t.click('#pairPhone');
 await t.waitForSelector('#code img');
@@ -43,13 +53,41 @@ console.log('QR decoded');
 await m.goto(qr);
 await m.waitForSelector('fieldset:enabled');
 await click(m,'next');await m.waitForSelector('#now:text("#1")');
-await m.click('#pad button:text("2")');await m.click('#pad button:text("Go")');
-await m.waitForSelector('#now:text("#2")');
+assert.equal(await m.getByRole('button',{name:'Go',exact:true}).count(),0);
+const press = label => m.getByRole('button',{name:label,exact:true}).click();
+await press('3');
+await t.waitForSelector('#pending:text("CH 3")');
+await press('Clear');
+await t.waitForSelector('#pending',{state:'hidden'});
+await press('0');
+await t.waitForSelector('#pending:text("CH 0")');
+await press('1');
+await t.waitForSelector('#pending:text("CH 01")');
+await press('Backspace');
+await t.waitForSelector('#pending:text-is("CH 0")');
+await t.waitForTimeout(1200);
+const start=Date.now();
+await press('2');
+await t.waitForSelector('#pending:text("CH 02")');
+await m.waitForSelector('#feedback:text("Channel 02")');
+await t.waitForTimeout(3150);
+assert.match(await t.innerText('#playerTitle'),/#1/);
+assert.equal(await t.innerText('#pending'),'CH 02');
+await m.waitForSelector('#now:text("#2")',{timeout:3000});
+assert(Date.now()-start >= 3950);
+assert(await t.isHidden('#pending'));
+console.log('Four-second tuning passed', Date.now()-start);
 await click(m,'down'); await m.waitForSelector('#feedback:text("95%")');
 await t.waitForFunction(()=>videoPlayer.readyState>=2);
 await click(m,'boost');await m.waitForSelector('#feedback:text("125%")');
-await click(m,'full'); await t.waitForSelector('.expanded');
-await click(m,'full');await t.waitForSelector('.expanded',{state:'detached'});
+await click(m,'full'); await t.waitForSelector('body.cinema');
+await checkCover();
+if(await t.isVisible('#maximize')){
+  await t.click('#maximize');
+  await t.waitForFunction(()=>!!document.fullscreenElement);
+  await checkCover();
+}
+await click(m,'full');await t.waitForSelector('body.cinema',{state:'detached'});
 assert(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 await m.click('#leave');await t.waitForSelector('#pairPhone:text("Pair phone")');
 await click(t,'next');assert.match(await t.innerText('#playerTitle'),/#3/);
