@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv2">
+    <link rel="stylesheet" href="controls.css?v=tv3">
   </head>
   <body>
     <div class="app-shell">
@@ -93,7 +93,7 @@
                 </div>
                 <button data-act="boost" title="Add 25%, up to 200%. Resets on channel change.">Boost</button>
                 <button data-act="full">⛶ Fullscreen</button>
-                <button id="pairPhone">Pair phone</button>
+                <button id="pairPhone">Pair phone + fullscreen</button>
               </div>
               </div>
               <div class="player-info">
@@ -172,6 +172,7 @@
     <dialog id="pairing" class="about-dialog">
       <p class="eyebrow">PHONE REMOTE</p>
       <h2>Scan with your camera</h2>
+      <p id="screenHint"></p>
       <div id="code"></div>
       <p id="pairStatus" role="status"></p>
       <p class="muted">Keep this code private. Only one phone can connect. For best results, use the same Wi-Fi. PeerJS helps the devices connect.</p>
@@ -186,6 +187,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv2"></script>
+    <script type="module" src="app.js?v=tv3"></script>
   </body>
 </html>

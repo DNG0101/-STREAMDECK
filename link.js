@@ -69,7 +69,7 @@ export function host(callbacks) {
       try {
         const {default: qrcode} = await import("./vendor/qrcode-1.4.4.min.js");
         if (peer.destroyed || link.connected) return;
-        const url = new URL("./remote.html?v=tv2", location.href);
+        const url = new URL("./remote.html?v=tv3", location.href);
         url.hash = localId + "." + secret;
         const qr = qrcode(0, "M");
         qr.addData(url.href);

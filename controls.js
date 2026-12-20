@@ -1,4 +1,4 @@
-import { host } from "./link.js?v=tv2";
+import { host } from "./link.js?v=tv3";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -11,7 +11,12 @@ export function setupControls(state, play) {
   const stage = $("stage"), field = $("number"), pair = $("pairPhone");
   let video = $("videoPlayer"), audio, gain, level = 100, link;
   let overlayTimer, digitTimer, hideTimer, digits = "";
-  const full = () => !!document.fullscreenElement || stage.classList.contains("expanded");
+  const root = document.documentElement;
+  const inSession = () => document.fullscreenElement === root;
+  const full = () => stage.classList.contains("expanded");
+  const pairLabel = pair.textContent;
+  let pairingStartedFullscreen = false;
+  const enterDisplay = () => root.requestFullscreen({ navigationUI: "hide" });
   const button = action => stage.querySelector('[data-act="' + action + '"]');
   function refresh(note = "") {
     const channel = state.selectedChannel;
@@ -21,7 +26,7 @@ export function setupControls(state, play) {
     button("full").textContent = full() ? "⛶ Exit" : "⛶ Fullscreen";
     field.placeholder = channel ? "#" + channel.number : "CH #";
     link?.send({ name: channel?.name.slice(0, 160), number: channel?.number,
-      total: state.channels.length, digits, volume, full: full(), paused: video.paused, note });
+      total: state.channels.length, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused, note });
   }
   function notify(text) {
     const out = $("osd");
@@ -94,26 +99,37 @@ export function setupControls(state, play) {
       if (document.activeElement !== field) stage.classList.add("quiet");
     }, 3200);
   }
+  // A phone message cannot supply browser user activation. Keep the whole
+  // document fullscreen during pairing and swap only the player layout.
   function resize() {
-    if (document.fullscreenElement === stage) stage.classList.remove("expanded");
-    $("maximize").hidden = !stage.classList.contains("expanded") || !document.fullscreenEnabled;
+    $("maximize").hidden = !full() || inSession() || !document.fullscreenEnabled;
     document.body.classList.toggle("cinema", full());
     reveal();
     refresh();
   }
   async function fullscreen() {
-    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    else if (stage.classList.contains("expanded")) stage.classList.remove("expanded");
-    else {
-      try {
-        if (!document.fullscreenEnabled || !stage.requestFullscreen) stage.classList.add("expanded");
-        else await stage.requestFullscreen();
-      } catch { stage.classList.add("expanded"); }
+    if (full()) {
+      stage.classList.remove("expanded");
+      if (!link && inSession()) await document.exitFullscreen().catch(() => {});
+    } else {
+      if (!inSession() && document.fullscreenEnabled) {
+        try { await enterDisplay(); } catch { /* Offer local activation below. */ }
+      }
+      stage.classList.add("expanded");
     }
     resize();
+    if (full() && !inSession()) notify(document.fullscreenEnabled
+      ? "Click the player’s full screen button to hide the address bar"
+      : "Fullscreen unavailable in this browser");
   }
-  $("maximize").onclick = () => stage.requestFullscreen().catch(() => notify("Browser window filled"));
-  document.addEventListener("fullscreenchange", resize);
+  $("maximize").onclick = () => enterDisplay().catch(() => notify("Fullscreen request declined"));
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) {
+      stage.classList.remove("expanded");
+      pairingStartedFullscreen = false;
+    }
+    resize();
+  });
   for (const e of ["pointermove", "pointerdown", "focusin", "focusout"]) stage.addEventListener(e, reveal);
   // One timer on the player keeps phone, keyboard and input edits in sync.
   function cancelEntry() {
@@ -193,12 +209,20 @@ export function setupControls(state, play) {
       if (!e.repeat || ["up","down"].includes(action)) command(action);
     }
   }, true);
-  pair.onclick = () => {
+  pair.onclick = async () => {
     if (link) return link.close();
     audioReady();
     const dialog = $("pairing");
-    if (full()) stage.append(dialog);
-    else document.body.append(dialog);
+    if (!inSession() && document.fullscreenEnabled) {
+      try {
+        await enterDisplay();
+        pairingStartedFullscreen = true;
+      } catch { /* Keep pairing available if fullscreen is declined. */ }
+    }
+    $("screenHint").textContent = inSession()
+      ? "Use Fullscreen on your phone to switch between video and the directory. Esc restores the browser."
+      : "Browser fullscreen is off. You may need to click the player to hide the address bar.";
+
     dialog.showModal();
     dialog.onclose = () => { if (!link?.connected) link?.close(); };
     link = host({
@@ -207,7 +231,11 @@ export function setupControls(state, play) {
       ended(reason) {
         cancelEntry();
         link = null;
-        pair.textContent = "Pair phone";
+        pair.textContent = pairLabel;
+        if (pairingStartedFullscreen && inSession()) {
+          pairingStartedFullscreen = false;
+          document.exitFullscreen().catch(() => {});
+        }
         if (dialog.open) $("pairStatus").textContent = reason;
         else notify(reason);
       }

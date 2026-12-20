@@ -1,4 +1,4 @@
-import { join } from "./link.js?v=tv2";
+import { join } from "./link.js?v=tv3";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -21,7 +21,7 @@ const link = join({
     summary = state.total + " channels  ·  Volume " + state.volume;
     key("toggle").textContent = state.paused ? "Play" : "Pause";
     key("mute").textContent = state.volume === "Muted" ? "Unmute" : "Mute";
-    key("full").textContent = state.full ? "Exit screen" : "Fullscreen";
+    key("full").textContent = state.full ? (state.nativeScreen ? "Directory" : "Exit window view") : "Fullscreen";
     feedback(state.note);
   },
   ended(reason) {

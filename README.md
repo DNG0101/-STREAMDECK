@@ -78,8 +78,8 @@ Numbers start at 1 in playlist order. They stay fixed through filtering and may 
 
 Boost adds 25 percentage points above normal maximum up to 200% gain. Start with low speaker volume. Boost resets on channel changes and requires Web Audio with same-origin media or a compatible MediaSource stream such as hls.js. External native streams may only support standard volume. Some devices reserve volume for hardware buttons.
 
-1. Start a channel on the player. Choose **Pair phone** and scan the private QR with the phone camera within two minutes.
-2. Keep both pages open. Either device can change channels and volume. **Fullscreen** covers the display without stretching the video. Edges may be cropped. When browsers require a local gesture, the phone fills the browser window first. Tap **Tap for full screen** on the player to hide browser chrome.
+1. Start a channel on the player. Choose **Pair phone + fullscreen** and scan the private QR with the phone camera within two minutes.
+2. Keep both pages open. Either device can change channels and volume. **Fullscreen** covers the display without stretching the video. Edges may be cropped. Pairing requests native fullscreen on the computer. Use **Fullscreen** and **Directory** on the phone to switch views while tabs and the address bar stay hidden. Esc restores the browser. If you exit fullscreen or the browser declines the request, click the player’s full screen button locally to restore it.
 3. Disconnect on either side. If the phone sleeps and loses the session, scan a fresh code.
 
 Pairing uses the public PeerJS signaling service and Google STUN. The one-time secret is in the QR URL fragment. Control commands and display state travel over a WebRTC data channel. Video and playlist URLs stay on the player. A direct route is required, so try the same Wi-Fi without client isolation. No TURN relay is configured. The local controls work without pairing services.

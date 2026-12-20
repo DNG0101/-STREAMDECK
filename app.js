@@ -1,4 +1,4 @@
-import { setupControls } from "./controls.js?v=tv2";
+import { setupControls } from "./controls.js?v=tv3";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 

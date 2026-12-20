@@ -43,6 +43,9 @@ await t.waitForFunction(()=>!document.fullscreenElement);
 console.log('local pass');
 await t.click('#pairPhone');
 await t.waitForSelector('#code img');
+const nativeSession = () => t.evaluate(()=>document.fullscreenElement===document.documentElement);
+assert(await nativeSession(), 'Pairing must start native fullscreen');
+assert(!await t.isVisible('body.cinema'));
 await t.addScriptTag({path:require.resolve('jsqr')});
 const qr=await t.evaluate(()=>{
  const i=document.querySelector('#code img'),c=document.createElement('canvas'),x=c.getContext('2d');
@@ -80,16 +83,21 @@ console.log('Four-second tuning passed', Date.now()-start);
 await click(m,'down'); await m.waitForSelector('#feedback:text("95%")');
 await t.waitForFunction(()=>videoPlayer.readyState>=2);
 await click(m,'boost');await m.waitForSelector('#feedback:text("125%")');
-await click(m,'full'); await t.waitForSelector('body.cinema');
-await checkCover();
-if(await t.isVisible('#maximize')){
-  await t.click('#maximize');
-  await t.waitForFunction(()=>!!document.fullscreenElement);
+// No local activation after QR pairing, including repeated transitions.
+for (let i=0;i<2;i++) {
+  await click(m,'full');
+  await t.waitForSelector('body.cinema');
+  assert(await nativeSession());
+  assert(await t.isHidden('#maximize'));
   await checkCover();
+  await click(m,'full');
+  await t.waitForSelector('body.cinema',{state:'detached'});
+  assert(await nativeSession());
 }
-await click(m,'full');await t.waitForSelector('body.cinema',{state:'detached'});
+console.log("Native fullscreen persisted across both remote toggles");
 assert(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 await m.click('#leave');await t.waitForSelector('#pairPhone:text("Pair phone")');
+await t.waitForFunction(()=>!document.fullscreenElement);
 await click(t,'next');assert.match(await t.innerText('#playerTitle'),/#3/);
 console.log("remote pass");
 }finally{await browser.close()}
