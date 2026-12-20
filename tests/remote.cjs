@@ -57,7 +57,7 @@ assert.equal(await m.getByRole('button',{name:'Go',exact:true}).count(),0);
 const press = label => m.getByRole('button',{name:label,exact:true}).click();
 await press('3');
 await t.waitForSelector('#pending:text("CH 3")');
-await press('Clear');
+await press('Clear number');
 await t.waitForSelector('#pending',{state:'hidden'});
 await press('0');
 await t.waitForSelector('#pending:text("CH 0")');
