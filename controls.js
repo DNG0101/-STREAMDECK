@@ -1,4 +1,4 @@
-import { host } from "./link.js?v=tv4";
+import { host } from "./link.js?v=tv4b";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);

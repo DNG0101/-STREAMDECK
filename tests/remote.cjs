@@ -121,7 +121,9 @@ await t.waitForFunction(()=>!document.fullscreenElement);
 await click(t,'next');assert.match(await t.innerText('#playerTitle'),/#3/);
 await m.reload();
 await m.waitForSelector('#status:text("DISCONNECTED")');
-assert(await m.isDisabled('fieldset'));
+assert(await m.isDisabled('[data-act=next]'));
+assert(await m.isDisabled('#pad button:first-child'));
+assert(await m.evaluate(()=>!localStorage.getItem('streamdeck:remote:v4:phone')));
 await t.click('#pairPhone');
 await t.waitForSelector('#code img');
 const url2=await t.evaluate(()=>{

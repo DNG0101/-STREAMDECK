@@ -218,7 +218,10 @@ function session(role, credentials, callbacks, restored) {
     // Timer throttling is not evidence of a broken connection. Probe on resume.
     if (now - lastTick > 20000) lastSeen = now;
     lastTick = now;
-    if (!player && !document.hidden && now - lastSeen > 30000) lost(channel);
+    // If signaling and the data channel both went silent, register the host
+    // again so a returning phone can find it. Keep a healthy direct link.
+    if (player && (peer?.disconnected || peer?.destroyed) && now - lastSeen > 45000) lost(channel);
+    else if (!player && !document.hidden && now - lastSeen > 30000) lost(channel);
     else send({ ping: true });
   }, 8000);
   if (!paired) deadline = setTimeout(() => finish("Pairing expired. Scan a new code."), 120000);
@@ -231,7 +234,7 @@ function session(role, credentials, callbacks, restored) {
 async function showCode({ target, secret }) {
   const { default: qrcode } = await import("./vendor/qrcode-1.4.4.min.js");
   if (!$("pairing").open) return;
-  const url = new URL("./remote.html?v=tv4", location.href);
+  const url = new URL("./remote.html?v=tv4b", location.href);
   url.hash = target + "." + secret;
   const qr = qrcode(0, "M");
   qr.addData(url.href);

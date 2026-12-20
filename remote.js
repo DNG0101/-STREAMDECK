@@ -1,4 +1,4 @@
-import { join } from "./link.js?v=tv4";
+import { join } from "./link.js?v=tv4b";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -38,6 +38,10 @@ async function syncLock() {
 }
 awake.onchange = syncLock;
 document.addEventListener("visibilitychange", syncLock);
+// A camera can reuse the existing tab and change only its URL fragment.
+window.addEventListener("hashchange", () => {
+  if (/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash)) location.reload();
+});
 const link = join({
   waiting(message) {
     clearTimeout(timer);
