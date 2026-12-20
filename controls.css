@@ -40,7 +40,7 @@ html:has(body.cinema), body.cinema { overflow:hidden }
 #remote fieldset:disabled { opacity:.4 }
 #remote button { min-height:clamp(45px,7dvh,68px); font-size:16px; padding:0 4px }
 #remote #leave { font-size:13px; min-height:38px; padding:0 12px }
-#remote [data-act=full] { grid-column:span 2 }
+#remote [data-act=full] { grid-column:1/-1 }
 #pad { grid-column:1/-1; margin-top:8px }
 #remote #pad button { font-size:21px; background:var(--surface) }
 @media(max-width:540px) {
@@ -52,3 +52,21 @@ html:has(body.cinema), body.cinema { overflow:hidden }
 
 #awakeLabel { display:flex; gap:7px; align-items:center; font-size:13px; margin-top:10px; color:var(--muted) }
 #awake { accent-color:var(--accent); width:18px; height:18px; margin:0 }
+
+/* The phone does not grant user activation to the player browser. A fixed
+   in-page video gives the same remote a reliable floating playback mode. */
+#stage.mini-player {
+  position:fixed; right:max(12px,env(safe-area-inset-right)); bottom:max(12px,env(safe-area-inset-bottom));
+  width:min(380px,calc(100vw - 24px)); z-index:25; overflow:hidden;
+  border:1px solid var(--border); border-radius:12px; box-shadow:0 8px 32px #0009;
+}
+#stage.mini-player #playerScreen { width:100%; aspect-ratio:16/9; height:auto; min-height:0 }
+#stage.mini-player video { object-fit:contain }
+#stage.mini-player #deck { justify-content:center; padding:6px; gap:6px }
+#stage.mini-player #deck > :not([data-act=pip]):not([data-act=popout]):not([data-act=full]) { display:none }
+#stage.mini-player #deck button { flex:1; min-height:36px; font-size:12px }
+#stage.mini-player #osd { max-width:95%; font-size:12px; padding:6px 9px }
+#stage.mini-player #pending { font-size:24px }
+#deck [data-act=pip][aria-pressed=true], #remote [data-act=pip][aria-pressed=true] {
+  background:var(--accent-dim); color:var(--accent-bright); border-color:var(--accent)
+}

@@ -1,4 +1,4 @@
-import { join } from "./link.js?v=tv4b";
+import { join } from "./link.js?v=tv5pip";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -63,6 +63,12 @@ const link = join({
     key("toggle").textContent = state.paused ? "Play" : "Pause";
     key("mute").textContent = state.volume === "Muted" ? "Unmute" : "Mute";
     key("full").textContent = state.full ? (state.nativeScreen ? "Directory" : "Exit window view") : "Fullscreen";
+    const pip = state.pip === "native" || state.pip === "window";
+    key("pip").textContent = pip ? "Exit PiP" : "PiP";
+    key("pip").setAttribute("aria-pressed", String(pip));
+    key("jump").textContent = state.previousNumber ? "Jump #" + state.previousNumber : "↶ Jump";
+    key("jump").title = state.previousNumber ? "Return to channel " + state.previousNumber : "No previous channel yet";
+    if (pip) summary += state.pip === "native" ? " · Native PiP" : " · Floating PiP";
     feedback(state.note);
   },
   ended(reason) {

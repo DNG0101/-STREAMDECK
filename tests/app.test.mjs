@@ -105,3 +105,18 @@ test("channel stepping wraps inside the filtered view", () => {
   assert.equal(adjacent(channels, {number: 10}, 1).number, 1);
   assert.equal(adjacent([], null, 1), undefined);
 });
+
+import { rememberChannel, jumpTarget } from "../controls.js";
+test("jump swaps the last two distinct selections, independent of filters", () => {
+  const channels = [1, 2, 3].map(number => ({number}));
+  const state = {channels, filteredChannels: [channels[2]], selectedChannel: null};
+  rememberChannel(state, channels[0]);
+  assert.equal(jumpTarget(state), null);
+  rememberChannel(state, channels[2]);
+  rememberChannel(state, channels[2]); // Retry must not erase history.
+  assert.equal(jumpTarget(state), channels[0]);
+  rememberChannel(state, jumpTarget(state));
+  assert.equal(jumpTarget(state), channels[2]);
+  state.channels = [{number:1}, {number:2}, {number:3}];
+  assert.equal(jumpTarget(state), null); // Replaced playlist.
+});

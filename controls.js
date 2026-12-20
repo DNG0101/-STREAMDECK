@@ -1,9 +1,22 @@
-import { host } from "./link.js?v=tv4b";
+import { host } from "./link.js?v=tv5pip";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
   if (i < 0) return step > 0 ? list[0] : list.at(-1);
   return list[(i + step + list.length) % list.length];
+}
+
+// Keep two distinct channel selections, independent of the active directory filter.
+export function rememberChannel(state, channel) {
+  if (state.selectedChannel !== channel) {
+    state.previousChannel = state.selectedChannel;
+    state.selectedChannel = channel;
+  }
+}
+export function jumpTarget(state) {
+  const previous = state.previousChannel;
+  return previous && previous !== state.selectedChannel &&
+    state.channels[previous.number - 1] === previous ? previous : null;
 }
 
 const $ = id => document.getElementById(id);
@@ -14,6 +27,10 @@ export function setupControls(state, play) {
   const root = document.documentElement;
   const inSession = () => document.fullscreenElement === root;
   const full = () => stage.classList.contains("expanded");
+  const nativePiP = () => document.pictureInPictureElement === video;
+  const miniPiP = () => stage.classList.contains("mini-player");
+  const pipMode = () => nativePiP() ? "native" : miniPiP() ? "window" : "off";
+  let pipBusy = false, pipGeneration = 0;
   const pairLabel = pair.textContent;
   let pairingStartedFullscreen = false;
   const enterDisplay = () => root.requestFullscreen({ navigationUI: "hide" });
@@ -24,9 +41,15 @@ export function setupControls(state, play) {
     button("mute").textContent = volume;
     button("boost").classList.toggle("active", level > 100);
     button("full").textContent = full() ? "⛶ Exit" : "⛶ Fullscreen";
+    const previous = jumpTarget(state);
+    button("pip").textContent = pipMode() === "off" ? "PiP" : "Exit PiP";
+    button("pip").setAttribute("aria-pressed", String(pipMode() !== "off"));
+    button("popout").hidden = !miniPiP() || !document.pictureInPictureEnabled;
+    button("jump").title = previous ? "Return to #" + previous.number + " " + previous.name : "No previous channel yet";
     field.placeholder = channel ? "#" + channel.number : "CH #";
     link?.send({ name: channel?.name.slice(0, 160), number: channel?.number,
-      total: state.channels.length, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused, note });
+      total: state.channels.length, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused,
+      pip: pipMode(), previousNumber: previous?.number, note });
   }
   function notify(text) {
     const out = $("osd");
@@ -45,12 +68,23 @@ export function setupControls(state, play) {
       refresh();
     };
     video.onplaying = video.onpause = () => refresh();
+    video.addEventListener("enterpictureinpicture", () => {
+      stage.classList.remove("expanded", "mini-player");
+      resize();
+    });
+    video.addEventListener("leavepictureinpicture", () => refresh());
   }
   observe();
   // A MediaElementSource stays attached forever. Replace that element before
   // loading another provider, so ordinary non-CORS playback keeps its audio.
   function resetAudio() {
     if (!gain) return false;
+    if (nativePiP()) {
+      // Native PiP belongs to the old video element; preserve a usable window
+      // if changing provider requires replacing an audio-boosted element.
+      stage.classList.add("mini-player");
+      document.exitPictureInPicture().catch(() => {});
+    }
     const fresh = video.cloneNode(false);
     fresh.removeAttribute("crossorigin");
     fresh.volume = video.volume;
@@ -107,7 +141,62 @@ export function setupControls(state, play) {
     reveal();
     refresh();
   }
+  function resetPiP() {
+    pipGeneration++;
+    stage.classList.remove("mini-player");
+    if (nativePiP()) document.exitPictureInPicture().catch(() => {});
+    refresh();
+  }
+  function showMini() {
+    stage.classList.remove("expanded", "quiet");
+    stage.classList.add("mini-player");
+    resize();
+    notify("Floating video · PiP");
+  }
+  async function togglePiP(remote = false, popout = false) {
+    if (pipBusy) return;
+    pipBusy = true;
+    const generation = ++pipGeneration;
+    try {
+      if (nativePiP()) {
+        await document.exitPictureInPicture();
+        notify("PiP off");
+        return;
+      }
+      if (miniPiP() && !popout) {
+        stage.classList.remove("mini-player");
+        resize();
+        notify("PiP off");
+        return;
+      }
+      if (!state.selectedChannel || !$("playlistProgress").hidden) return notify("Play a channel before using PiP");
+      // Only a direct player click can reliably grant native PiP activation.
+      // The phone can always open an in-page floating player instead.
+      if (!remote && document.pictureInPictureEnabled && video.requestPictureInPicture &&
+          video.readyState >= 1 && video.videoWidth > 0) {
+        const current = video;
+        try {
+          await current.requestPictureInPicture();
+          if (generation !== pipGeneration || current !== video) {
+            if (document.pictureInPictureElement === current) await document.exitPictureInPicture();
+            return;
+          }
+          stage.classList.remove("expanded", "mini-player");
+          resize();
+          notify("Picture-in-picture on");
+          return;
+        } catch { /* Unsupported, denied or unavailable: keep the floating player. */ }
+      }
+      if (generation === pipGeneration) showMini();
+    } catch { notify("PiP could not be changed"); }
+    finally { pipBusy = false; }
+  }
   async function fullscreen() {
+    if (pipMode() !== "off") {
+      pipGeneration++;
+      stage.classList.remove("mini-player");
+      if (nativePiP()) await document.exitPictureInPicture().catch(() => {});
+    }
     if (full()) {
       stage.classList.remove("expanded");
       if (!link && inSession()) await document.exitFullscreen().catch(() => {});
@@ -149,21 +238,22 @@ export function setupControls(state, play) {
     }
     refresh();
   }
-  function command(action, number) {
+  function command(action, number, remote = false) {
     switch (action) {
       case "digit":
         if (Number.isInteger(number) && number >= 0 && number <= 9) enter(digits + number);
         return;
       case "erase": return enter(digits.slice(0, -1));
       case "clear": return enter("");
-      case "next": case "prev": case "tune": {
+      case "next": case "prev": case "tune": case "jump": {
         cancelEntry();
         field.blur();
         if (!$("playlistProgress").hidden) return notify("Playlist loading…");
         const channel = action === "tune"
           ? Number.isSafeInteger(number) && state.channels[number - 1]
+          : action === "jump" ? jumpTarget(state)
           : adjacent(state.filteredChannels, state.selectedChannel, action === "next" ? 1 : -1);
-        if (!channel) return notify(action === "tune" ? "Choose channel 1–" + state.channels.length : "No channels in this view");
+        if (!channel) return notify(action === "jump" ? "No previous channel yet" : action === "tune" ? "Choose channel 1–" + state.channels.length : "No channels in this view");
         play(channel);
         break;
       }
@@ -171,6 +261,8 @@ export function setupControls(state, play) {
       case "boost": volume(Math.max(100, level) + 25); break;
       case "mute": video.muted = !video.muted; notify(video.muted ? "Muted" : level + "%"); break;
       case "full": fullscreen(); break;
+      case "pip": togglePiP(remote); break;
+      case "popout": if (!remote) togglePiP(false, true); break;
       case "toggle":
         if (!state.selectedChannel) return command("next");
         if (video.paused) video.play().catch(() => notify("Press play on the player"));
@@ -203,7 +295,7 @@ export function setupControls(state, play) {
       return command("tune", Number(digits));
     }
     const action = new Map([["ArrowUp","next"],["ArrowDown","prev"],["ArrowRight","up"],
-      ["ArrowLeft","down"],["+", "up"],["-", "down"],["m","mute"],["f","full"]]).get(e.key.toLowerCase().length === 1 ? e.key.toLowerCase() : e.key);
+      ["ArrowLeft","down"],["+", "up"],["-", "down"],["m","mute"],["f","full"],["p","pip"],["j","jump"]]).get(e.key.toLowerCase().length === 1 ? e.key.toLowerCase() : e.key);
     if (action) {
       e.preventDefault();
       if (!e.repeat || ["up","down"].includes(action)) command(action);
@@ -223,7 +315,7 @@ export function setupControls(state, play) {
         pair.title = message;
         cancelEntry();
       },
-      receive: data => command(data.action, data.number),
+      receive: data => command(data.action, data.number, true),
       ended(reason) {
         cancelEntry();
         link = null;
@@ -260,7 +352,7 @@ export function setupControls(state, play) {
   function audioReady() {
     try { audio ||= new AudioContext(); audio.resume().catch(() => {}); } catch {}
   }
-  return { refresh, resetAudio, cancelEntry, changed() {
+  return { refresh, resetAudio, resetPiP, cancelEntry, changed() {
     cancelEntry();
     const ch = state.selectedChannel;
     notify("#" + ch.number + "  " + ch.name);

@@ -1,4 +1,4 @@
-import { setupControls } from "./controls.js?v=tv4b";
+import { setupControls, rememberChannel } from "./controls.js?v=tv5pip";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
@@ -14,6 +14,7 @@ const state = {
   channels: [],
   filteredChannels: [],
   selectedChannel: null,
+  previousChannel: null,
   selectedView: "all",
   selectedGroup: "all",
   searchTerm: "",
@@ -205,6 +206,8 @@ function installPlaylist(parsedChannels, sourceText, baseUrl, loadToken, sourceL
   state.playlistUrl = sourceLabel;
   state.channels = channels;
   state.selectedChannel = null;
+  state.previousChannel = null;
+  controls.resetPiP();
   qs("#playerEmpty").hidden = false;
   qs("#retryButton").disabled = qs("#copyUrlButton").disabled = true;
   setText("#playerTitle", "Choose a channel to begin");
@@ -364,7 +367,7 @@ function createLogo(channel, large) {
 async function playChannel(channel) {
   if (!qs("#playlistProgress").hidden) return;
   const token = ++state.playbackToken;
-  state.selectedChannel = channel;
+  rememberChannel(state, channel);
   addRecent(channel.id);
   renderDirectory();
   clearPlayer();

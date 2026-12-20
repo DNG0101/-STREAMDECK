@@ -47,6 +47,12 @@ await click(t,'full'); await t.waitForFunction(()=>!!document.fullscreenElement)
 await checkCover();
 await click(t,'full');
 await t.waitForFunction(()=>!document.fullscreenElement);
+await click(t,'pip');
+await t.waitForFunction(()=>document.pictureInPictureElement === videoPlayer ||
+  document.querySelector('#stage').classList.contains('mini-player'));
+await click(t,'pip');
+await t.waitForFunction(()=>!document.pictureInPictureElement &&
+  !document.querySelector('#stage').classList.contains('mini-player'));
 console.log('local pass');
 await t.click('#pairPhone');
 await t.waitForSelector('#code img');
@@ -87,6 +93,34 @@ await m.waitForSelector('#now:text("#2")',{timeout:3000});
 assert(Date.now()-start >= 3950);
 assert(await t.isHidden('#pending'));
 console.log('Four-second tuning passed', Date.now()-start);
+// Jump cancels pending digits and toggles both ways across channel history.
+await press('3');
+await t.waitForSelector('#pending:text("CH 3")');
+await click(m,'jump');
+await m.waitForSelector('#now:text("#1")');
+assert(await t.isHidden('#pending'));
+await click(m,'jump');
+await m.waitForSelector('#now:text("#2")');
+// A remote PiP command must work without activation in the player.
+await click(m,'pip');
+await t.waitForSelector('#stage.mini-player');
+await m.waitForSelector('[data-act=pip]:text("Exit PiP")');
+assert(await nativeSession());
+await click(m,'jump');
+await m.waitForSelector('#now:text("#1")');
+assert(await t.isVisible('#stage.mini-player'));
+await click(m,'jump');
+await m.waitForSelector('#now:text("#2")');
+await click(m,'pip');
+await t.waitForSelector('#stage.mini-player',{state:'detached'});
+await click(m,'pip');
+await t.waitForSelector('#stage.mini-player');
+await click(m,'full');
+await t.waitForSelector('body.cinema');
+assert(await t.isHidden('#stage.mini-player'));
+await click(m,'full');
+await t.waitForSelector('body.cinema',{state:'detached'});
+assert(await nativeSession());
 await click(m,'down'); await m.waitForSelector('#feedback:text("95%")');
 await t.waitForFunction(()=>videoPlayer.readyState>=2);
 await click(m,'boost');await m.waitForSelector('#feedback:text("125%")');
