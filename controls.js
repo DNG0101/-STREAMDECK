@@ -1,4 +1,4 @@
-import { host } from "./link.js?v=tv5pip";
+import { host } from "./link.js?v=tv6list";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -20,6 +20,29 @@ export function jumpTarget(state) {
 }
 
 const $ = id => document.getElementById(id);
+// Keep playlist URLs on the player and bound the size of every data message.
+export function channelPage(state, request) {
+  const size = 24;
+  const query = String(request.query || "").slice(0, 80).trim().toLocaleLowerCase();
+  const terms = query.split(/\s+/);
+  const numeric = /^#?\d+$/.test(query);
+  const favorites = new Set(state.favorites);
+  const matches = state.channels.filter(c => {
+    if (request.favorites && !favorites.has(c.id)) return false;
+    if (numeric) return c.number === Number(query.replace("#",""));
+    return terms.every(term => c.searchText.includes(term));
+  });
+  const last = Math.max(0, Math.ceil(matches.length / size) - 1);
+  const page = Number.isSafeInteger(request.page) ? Math.max(0, Math.min(last, request.page)) : 0;
+  const offset = page * size;
+  const items = matches.slice(offset, offset + size).map(c => ({
+    number: c.number, name: c.name.slice(0,100), group: (c.group || "").slice(0,40),
+    favorite: favorites.has(c.id)
+  }));
+  return { type: "channels", requestId: request.requestId, version: state.directoryVersion || 0,
+    count: matches.length, offset, page, last, items };
+}
+
 export function setupControls(state, play) {
   const stage = $("stage"), field = $("number"), pair = $("pairPhone");
   let video = $("videoPlayer"), audio, gain, level = 100, link;
@@ -48,7 +71,7 @@ export function setupControls(state, play) {
     button("jump").title = previous ? "Return to #" + previous.number + " " + previous.name : "No previous channel yet";
     field.placeholder = channel ? "#" + channel.number : "CH #";
     link?.send({ name: channel?.name.slice(0, 160), number: channel?.number,
-      total: state.channels.length, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused,
+      version: state.directoryVersion || 0, total: state.channels.length, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused,
       pip: pipMode(), previousNumber: previous?.number, note });
   }
   function notify(text) {
@@ -315,7 +338,15 @@ export function setupControls(state, play) {
         pair.title = message;
         cancelEntry();
       },
-      receive: data => command(data.action, data.number, true),
+      receive(data) {
+        if (data.action === "channels") {
+          if (Number.isSafeInteger(data.requestId)) link.send(channelPage(state, data));
+          return;
+        }
+        if (data.action === "tune" && data.version !== undefined && data.version !== state.directoryVersion)
+          return notify("Channel list changed. Choose again.");
+        command(data.action, data.number, true);
+      },
       ended(reason) {
         cancelEntry();
         link = null;

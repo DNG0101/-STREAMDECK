@@ -1,4 +1,4 @@
-import { setupControls, rememberChannel } from "./controls.js?v=tv5pip";
+import { setupControls, rememberChannel } from "./controls.js?v=tv6list";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
@@ -205,6 +205,7 @@ function installPlaylist(parsedChannels, sourceText, baseUrl, loadToken, sourceL
   state.localPlaylistText = baseUrl ? "" : sourceText;
   state.playlistUrl = sourceLabel;
   state.channels = channels;
+  state.directoryVersion = (state.directoryVersion || 0) + 1;
   state.selectedChannel = null;
   state.previousChannel = null;
   controls.resetPiP();
@@ -561,8 +562,10 @@ function updateCounts() {
 }
 
 function toggleFavorite(id) {
+  state.directoryVersion = (state.directoryVersion || 0) + 1;
   state.favorites = state.favorites.includes(id) ? state.favorites.filter((item) => item !== id) : [...state.favorites, id];
   renderDirectory();
+  controls.refresh();
 }
 
 function addRecent(id) {

@@ -86,3 +86,7 @@ Boost adds 25 percentage points above normal maximum up to 200% gain. Start with
 Pairing uses the public PeerJS signaling service and Google STUN. The pairing secret is in the QR fragment and is removed from the address bar on load. Devices use challenge responses to recognize one another. Control commands and display state travel over a WebRTC data channel. Video and playlist URLs stay on the player. A direct route is required, so try the same Wi-Fi without client isolation. No TURN relay is configured. The local controls work without pairing services.
 
 The player workflow runs the unit suite and a two-page Chrome test with generated media, a QR decoder and simulated signaling. It does not depend on live broadcasters.
+
+### Browse on the phone
+
+Tap **Channels** next to Fullscreen. Search by channel name, exact number, or group. Choose **Favorites** for channels starred on the player. Tap a row to switch immediately or **Close** to go back. The current channel is highlighted. Previous and Next move through 24 results at a time. Browsing on the phone leaves the player's filters untouched. The four-second delay still applies to the numeric keypad.

@@ -120,3 +120,22 @@ test("jump swaps the last two distinct selections, independent of filters", () =
   state.channels = [{number:1}, {number:2}, {number:3}];
   assert.equal(jumpTarget(state), null); // Replaced playlist.
 });
+
+import { channelPage } from "../controls.js";
+test("remote directory pages, searches and favorites exclude stream URLs", () => {
+  const channels = Array.from({length:11517}, (_,i) => ({
+    number:i+1, name:"TV "+(i+1), group:"News", id:String(i),
+    searchText:"tv "+(i+1)+" news", url:"https://private.example/stream"
+  }));
+  const state = {channels, favorites:["11516"], directoryVersion:2};
+  const first = channelPage(state,{});
+  assert.equal(first.count,11517);
+  assert.equal(first.items.length,24);
+  assert.equal(channelPage(state,{page:1}).items[0].number,25);
+  assert.equal(channelPage(state,{page:9999}).items.at(-1).number,11517);
+  assert.equal(channelPage(state,{query:"TV News"}).count,11517);
+  assert.equal(channelPage(state,{query:"#22"}).items[0].number,22);
+  assert.equal(channelPage(state,{query:"missing"}).count,0);
+  assert.equal(channelPage(state,{favorites:true}).items[0].number,11517);
+  assert(!JSON.stringify(first).includes("private.example"));
+});

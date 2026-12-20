@@ -40,7 +40,7 @@ html:has(body.cinema), body.cinema { overflow:hidden }
 #remote fieldset:disabled { opacity:.4 }
 #remote button { min-height:clamp(45px,7dvh,68px); font-size:16px; padding:0 4px }
 #remote #leave { font-size:13px; min-height:38px; padding:0 12px }
-#remote [data-act=full] { grid-column:1/-1 }
+#remote [data-act=full] { grid-column:span 2 }
 #pad { grid-column:1/-1; margin-top:8px }
 #remote #pad button { font-size:21px; background:var(--surface) }
 @media(max-width:540px) {
@@ -70,3 +70,27 @@ html:has(body.cinema), body.cinema { overflow:hidden }
 #deck [data-act=pip][aria-pressed=true], #remote [data-act=pip][aria-pressed=true] {
   background:var(--accent-dim); color:var(--accent-bright); border-color:var(--accent)
 }
+
+#remote #channels, #guide button[aria-pressed=true] {
+  color:var(--accent-bright); background:var(--accent-dim); border-color:var(--accent)
+}
+#guide {
+  width:min(440px,96vw); height:min(800px,95dvh); max-height:95dvh; max-width:96vw;
+  color:var(--text); background:var(--surface); padding:16px; border:1px solid var(--border);
+  border-radius:18px; overflow:hidden; margin:auto
+}
+#guide[open] { display:flex; flex-direction:column; gap:10px }
+#guide::backdrop { background:#000b }
+#guide header, #guide h2, #guide p { margin:0 }
+#guide h2 { font-size:21px; letter-spacing:0; color:var(--text) }
+#guide #findChannel { width:100%; min-height:44px; font-size:16px; padding:0 12px }
+#guide .scope, #guide footer { display:flex; gap:8px }
+#guide button { min-height:44px; padding:6px 12px; font-size:15px; flex:1 }
+#guide #done { flex:none }
+#guide button:disabled { opacity:.4 }
+#guide #count, #choices small { color:var(--muted); font-size:13px }
+#choices { overflow:auto; flex:1; overscroll-behavior:contain }
+#choices button { width:100%; display:flex; align-items:center; text-align:left; gap:12px; overflow-wrap:anywhere; border:none; background:none; min-height:54px }
+#choices button[aria-current=true], #choices button:active { background:var(--accent-dim) }
+#choices strong { color:var(--accent-bright); font-variant-numeric:tabular-nums }
+#choices small { display:block; font-weight:400; margin-top:3px }
