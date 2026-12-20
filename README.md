@@ -8,7 +8,7 @@ The first load always attempts:
 
 `https://iptv-org.github.io/iptv/index.m3u`
 
-Use the URL field to load another `.m3u` or `.m3u8` playlist. **Reset** restores the default, and **Reload** refetches the current URL. You can also use **Open file** to load a playlist downloaded to your device; this is the browser-safe route when a remote playlist does not allow CORS. Favorites, recent channels, and the theme are session-only and are cleared on refresh; the application does not use localStorage, IndexedDB, cookies, or a database.
+Use the URL field to load another `.m3u` or `.m3u8` playlist. **Reset** restores the default, and **Reload** refetches the current URL. You can also use **Open file** to load a playlist downloaded to your device; this is the browser-safe route when a remote playlist does not allow CORS. Favorites, recent channels, and the theme are session-only and are cleared on refresh; only optional remote pairing uses localStorage.
 
 For a direct-link variant, append an encoded playlist URL to the Pages URL:
 
@@ -80,8 +80,9 @@ Boost adds 25 percentage points above normal maximum up to 200% gain. Start with
 
 1. Start a channel on the player. Choose **Pair phone + fullscreen** and scan the private QR with the phone camera within two minutes.
 2. Keep both pages open. Either device can change channels and volume. **Fullscreen** covers the display without stretching the video. Edges may be cropped. Pairing requests native fullscreen on the computer. Use **Fullscreen** and **Directory** on the phone to switch views while tabs and the address bar stay hidden. Esc restores the browser. If you exit fullscreen or the browser declines the request, click the player’s full screen button locally to restore it.
-3. Disconnect on either side. If the phone sleeps and loses the session, scan a fresh code.
+3. Bookmark the phone page **after** connecting. The pairing is saved in both browsers. Reopen the same player and remote in the same browser profiles to reconnect automatically. The phone retries at increasing intervals up to 15 seconds. Keep one tab open per device. Screen lock, background suspension or a change of Wi-Fi can pause control. The optional Keep screen awake setting uses more battery.
+4. **Forget phone** or **Forget player** removes the pairing and tells the other device when connected. If offline, forget it separately on both devices. Clearing browser data or ending a private session can also remove pairing. Scan a new code to pair again. Only pair trusted devices. Browser storage is shared across pages under the same origin, including other projects under this GitHub Pages hostname.
 
-Pairing uses the public PeerJS signaling service and Google STUN. The one-time secret is in the QR URL fragment. Control commands and display state travel over a WebRTC data channel. Video and playlist URLs stay on the player. A direct route is required, so try the same Wi-Fi without client isolation. No TURN relay is configured. The local controls work without pairing services.
+Pairing uses the public PeerJS signaling service and Google STUN. The pairing secret is in the QR fragment and is removed from the address bar on load. Devices use challenge responses to recognize one another. Control commands and display state travel over a WebRTC data channel. Video and playlist URLs stay on the player. A direct route is required, so try the same Wi-Fi without client isolation. No TURN relay is configured. The local controls work without pairing services.
 
 The player workflow runs the unit suite and a two-page Chrome test with generated media, a QR decoder and simulated signaling. It does not depend on live broadcasters.

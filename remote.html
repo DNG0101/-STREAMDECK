@@ -8,15 +8,16 @@
   <title>Streamdeck Remote</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="controls.css?v=tv3">
+  <link rel="stylesheet" href="controls.css?v=tv4">
 </head>
 <body>
   <main id="remote">
-    <header><strong>STREAMDECK</strong><button id="leave" hidden>Disconnect</button></header>
+    <header><strong>STREAMDECK</strong><button id="leave" hidden>Forget player</button></header>
     <section class="panel">
       <p class="eyebrow" id="status">CONNECTING…</p>
       <h1 id="now">Phone remote</h1>
       <div id="feedback" role="status">Keep the player open</div>
+      <label id="awakeLabel" hidden><input type="checkbox" id="awake"> <span id="wakeText">Keep screen awake</span></label>
     </section>
     <fieldset disabled>
       <button data-act="prev">CH −</button><button data-act="toggle">Play</button><button data-act="next">CH +</button>
@@ -30,6 +31,6 @@
       </div>
     </fieldset>
   </main>
-  <script type="module" src="remote.js?v=tv3"></script>
+  <script type="module" src="remote.js?v=tv4"></script>
 </body>
 </html>

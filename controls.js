@@ -1,4 +1,4 @@
-import { host } from "./link.js?v=tv3";
+import { host } from "./link.js?v=tv4";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -209,10 +209,40 @@ export function setupControls(state, play) {
       if (!e.repeat || ["up","down"].includes(action)) command(action);
     }
   }, true);
+  const dialog = $("pairing");
+  function connect(restore) {
+    return host({
+      ready(saved) {
+        if (dialog.open) dialog.close();
+        pair.textContent = "Forget phone";
+        pair.title = "Remove this saved pairing";
+        notify(saved ? "Phone connected" : "Phone connected for this tab only");
+      },
+      waiting(message) {
+        pair.textContent = "Forget phone · waiting";
+        pair.title = message;
+        cancelEntry();
+      },
+      receive: data => command(data.action, data.number),
+      ended(reason) {
+        cancelEntry();
+        link = null;
+        pair.textContent = pairLabel;
+        pair.title = "";
+        if (pairingStartedFullscreen && inSession()) {
+          pairingStartedFullscreen = false;
+          document.exitFullscreen().catch(() => {});
+        }
+        if (dialog.open) $("pairStatus").textContent = reason;
+        else notify(reason);
+      }
+    }, restore);
+  }
+  link = connect(true);
+  if (link) pair.textContent = "Forget phone · waiting";
   pair.onclick = async () => {
     if (link) return link.close();
     audioReady();
-    const dialog = $("pairing");
     if (!inSession() && document.fullscreenEnabled) {
       try {
         await enterDisplay();
@@ -224,27 +254,12 @@ export function setupControls(state, play) {
       : "Browser fullscreen is off. You may need to click the player to hide the address bar.";
 
     dialog.showModal();
-    dialog.onclose = () => { if (!link?.connected) link?.close(); };
-    link = host({
-      ready() { dialog.close(); pair.textContent = "Disconnect phone"; notify("Phone connected"); },
-      receive: data => command(data.action, data.number),
-      ended(reason) {
-        cancelEntry();
-        link = null;
-        pair.textContent = pairLabel;
-        if (pairingStartedFullscreen && inSession()) {
-          pairingStartedFullscreen = false;
-          document.exitFullscreen().catch(() => {});
-        }
-        if (dialog.open) $("pairStatus").textContent = reason;
-        else notify(reason);
-      }
-    });
+    dialog.onclose = () => { if (!link?.paired) link?.close(); };
+    link = connect(false);
   };
   function audioReady() {
     try { audio ||= new AudioContext(); audio.resume().catch(() => {}); } catch {}
   }
-  window.addEventListener("pagehide", () => link?.close());
   return { refresh, resetAudio, cancelEntry, changed() {
     cancelEntry();
     const ch = state.selectedChannel;

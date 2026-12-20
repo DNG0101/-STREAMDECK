@@ -20,6 +20,13 @@ async function page(width){
  return p;
 }
 const t=await page(1280), m=await page(360);
+await m.addInitScript(() => {
+  const create = RTCPeerConnection.prototype.createDataChannel;
+  RTCPeerConnection.prototype.createDataChannel = function(...args) {
+    window.testChannel = create.apply(this,args);
+    return window.testChannel;
+  };
+});
 await t.route('**/index.m3u',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},body:'#EXTM3U\n'+[1,2,3].map(i=>'#EXTINF:-1,TV '+i+'\n'+url+'demo.webm?'+i).join('\n')}));
 await t.goto(url);
 await t.waitForSelector('.channel-item');
@@ -96,9 +103,43 @@ for (let i=0;i<2;i++) {
 }
 console.log("Native fullscreen persisted across both remote toggles");
 assert(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+assert(!m.url().includes('#'));
+await m.evaluate(()=>window.testChannel.close());
+await m.waitForSelector('fieldset:disabled');
+await m.waitForSelector('fieldset:enabled');
+assert(await nativeSession());
+await m.reload();
+await m.waitForSelector('fieldset:enabled');
+await m.waitForSelector('#now:text("#2")');
+await click(m,'next');
+await t.waitForSelector('#playerTitle:text("#3")');
+await click(m,'prev');
+await t.waitForSelector('#playerTitle:text("#2")');
+console.log("Channel recovery and phone reload passed");
 await m.click('#leave');await t.waitForSelector('#pairPhone:text("Pair phone")');
 await t.waitForFunction(()=>!document.fullscreenElement);
 await click(t,'next');assert.match(await t.innerText('#playerTitle'),/#3/);
+await m.reload();
+await m.waitForSelector('#status:text("DISCONNECTED")');
+assert(await m.isDisabled('fieldset'));
+await t.click('#pairPhone');
+await t.waitForSelector('#code img');
+const url2=await t.evaluate(()=>{
+ const i=document.querySelector('#code img'),c=document.createElement('canvas'),x=c.getContext('2d');
+ c.width=c.height=i.naturalWidth;x.drawImage(i,0,0);
+ return jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height).data;
+});
+await m.goto(url2);
+await m.waitForSelector('fieldset:enabled');
+await t.reload();
+await t.waitForSelector('.channel-item');
+await t.waitForSelector('#pairPhone:text-is("Forget phone")');
+await m.waitForSelector('fieldset:enabled');
+await click(m,'next');
+await t.waitForSelector('#playerTitle:text("#1")');
+await t.click('#pairPhone');
+await m.waitForSelector('#status:text("DISCONNECTED")');
+console.log("Player reload and two-way forget passed");
 console.log("remote pass");
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

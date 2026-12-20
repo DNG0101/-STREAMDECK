@@ -1,4 +1,4 @@
-import { join } from "./link.js?v=tv3";
+import { join } from "./link.js?v=tv4";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -8,11 +8,48 @@ function feedback(note) {
   $("feedback").textContent = digits ? "Channel " + digits : note || summary;
   if (note) timer = setTimeout(() => feedback(), 2200);
 }
+let lock, requesting = false;
+const awake = $("awake");
+$("awakeLabel").hidden = !navigator.wakeLock;
+async function syncLock() {
+  if (!awake.checked || document.hidden) {
+    await lock?.release().catch(() => {});
+    lock = null;
+    $("wakeText").textContent = "Keep screen awake";
+    return;
+  }
+  if (lock || requesting) return;
+  requesting = true;
+  try {
+    const next = await navigator.wakeLock.request("screen");
+    if (!awake.checked || document.hidden) return await next.release();
+    lock = next;
+    $("wakeText").textContent = "Screen awake";
+    next.onrelease = () => {
+      if (lock !== next) return;
+      lock = null;
+      $("wakeText").textContent = "Keep screen awake";
+      if (!document.hidden) awake.checked = false;
+    };
+  } catch {
+    awake.checked = false;
+    $("wakeText").textContent = "Screen lock unavailable";
+  } finally { requesting = false; }
+}
+awake.onchange = syncLock;
+document.addEventListener("visibilitychange", syncLock);
 const link = join({
-  ready() {
+  waiting(message) {
+    clearTimeout(timer);
+    keys.disabled = true;
+    $("leave").hidden = false;
+    $("status").textContent = "RECONNECTING";
+    $("feedback").textContent = message + " Keep the player open.";
+  },
+  ready(saved) {
     keys.disabled = false;
     $("leave").hidden = false;
-    $("status").textContent = "CONNECTED";
+    $("status").textContent = saved ? "CONNECTED" : "CONNECTED · THIS TAB ONLY";
   },
   receive(state) {
     digits = state.digits || "";
@@ -25,6 +62,8 @@ const link = join({
     feedback(state.note);
   },
   ended(reason) {
+    awake.checked = false;
+    syncLock();
     clearTimeout(timer);
     keys.disabled = true;
     $("leave").hidden = true;
@@ -34,7 +73,7 @@ const link = join({
   }
 });
 $("leave").onclick = () => link.close("Scan a new code to reconnect.");
-window.addEventListener("pagehide", () => link?.close());
+if (link) $("leave").hidden = false;
 keys.onclick = e => {
   const button = e.target.closest("button");
   if (!button || !link?.connected) return;

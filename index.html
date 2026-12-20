@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv3">
+    <link rel="stylesheet" href="controls.css?v=tv4">
   </head>
   <body>
     <div class="app-shell">
@@ -175,7 +175,7 @@
       <p id="screenHint"></p>
       <div id="code"></div>
       <p id="pairStatus" role="status"></p>
-      <p class="muted">Keep this code private. Only one phone can connect. For best results, use the same Wi-Fi. PeerJS helps the devices connect.</p>
+      <p class="muted">Keep the QR private. Both browsers remember this pairing until you choose Forget phone or clear site data. Use the same Wi-Fi. PeerJS helps the devices reconnect.</p>
       <form method="dialog"><button class="button button-quiet">Cancel pairing</button></form>
     </dialog>
     <dialog id="aboutDialog" class="about-dialog">
@@ -187,6 +187,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv3"></script>
+    <script type="module" src="app.js?v=tv4"></script>
   </body>
 </html>

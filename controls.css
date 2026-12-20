@@ -49,3 +49,6 @@ html:has(body.cinema), body.cinema { overflow:hidden }
   #tune,.pair { flex-grow:1 }
   #deck button { flex:1 0 auto }
 }
+
+#awakeLabel { display:flex; gap:7px; align-items:center; font-size:13px; margin-top:10px; color:var(--muted) }
+#awake { accent-color:var(--accent); width:18px; height:18px; margin:0 }
