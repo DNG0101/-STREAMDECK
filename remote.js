@@ -1,7 +1,7 @@
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {presence} from "./presence.js?v=tv15phones";
 import {directory,group,savedGroup} from "./group.js?v=tv15phones";
-import {groupTag} from "./accounts.js?v=tv15phones";
+import {groupTag,publicTV} from "./accounts.js?v=tv16ids";
 import { join } from "./link.js?v=tv15phones";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
@@ -181,7 +181,13 @@ function scan(){
       const button=document.createElement("button");
       button.type="button";
       button.dataset.count=row.members.size;
-      button.textContent=row.name+" · "+row.members.size+(row.members.size===1?" TV":" TVs");
+      button.disabled=true;
+      button.textContent=row.name+" · Loading TV IDs…";
+      Promise.all([...row.members.values()].map(publicTV)).then(labels=>{
+        const count=labels.length>1?"\n"+labels.length+" TVs":"";
+        button.textContent=labels.sort().join("\n")+count;
+        button.disabled=false;
+      }).catch(()=>{button.textContent=row.name+" · TV IDs unavailable";});
       button.setAttribute("aria-pressed",String(selected?.name===row.name));
       button.onclick=()=>{
         selected=row;

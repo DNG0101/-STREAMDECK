@@ -46,3 +46,11 @@ export async function groupTag(name,password){
     salt:bytes("streamdeck/private-label/v1/"+name),iterations:600000},key,96);
   return Array.from(new Uint8Array(bits),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n&31]).join("");
 }
+
+// Public TV identity only. It stays stable across reloads and never uses the password.
+export async function publicTV({name,target}){
+  const bytes=new TextEncoder().encode("streamdeck/tv/v1/"+name+"/"+target);
+  const hash=await crypto.subtle.digest("SHA-256",bytes);
+  const suffix=Array.from(new Uint8Array(hash,0,12),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n&31]).join("");
+  return name+" · "+suffix;
+}

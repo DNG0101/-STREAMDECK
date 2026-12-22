@@ -1,4 +1,4 @@
-import {account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv15phones";
+import {publicTV,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv16ids";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
@@ -647,11 +647,17 @@ export function setupControls(state, play, setMode, setFavorite) {
   if(!link)roster([],10,25);
   const settings=$("accountDialog"),save=$("saveAccount"),remove=$("removeAccount");
   $("remoteAddress").textContent=$("remoteAddress").href;
+  let settingsRevision=0;
   function renderSettings(){
+    const revision=++settingsRevision;
     const profile=account();
     $("accountForm").hidden=!!profile;
     $("accountInfo").hidden=!profile;
     $("activeId").textContent=profile?profile.name+(profile.tag?" · "+profile.tag:""):"";
+    $("publicTV").textContent="";
+    if(profile)publicTV(profile).then(label=>{
+      if(revision===settingsRevision)$("publicTV").textContent=label;
+    }).catch(()=>{if(revision===settingsRevision)$("publicTV").textContent="TV ID unavailable";});
     $("accountNote").textContent="";
     remove.textContent="Remove ID";
     save.disabled=false;

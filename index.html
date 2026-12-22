@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv15phones">
+    <link rel="stylesheet" href="controls.css?v=tv16ids">
   </head>
   <body>
     <div class="app-shell">
@@ -201,6 +201,9 @@
         <button class="button button-primary" id="saveAccount">Enable remote sign-in</button>
       </form>
       <div id="accountInfo" hidden>
+        <p>Public TV ID</p>
+        <strong id="publicTV"></strong>
+        <p>Private group</p>
         <strong id="activeId"></strong>
         <p id="listingState" role="status"></p>
         <p>Open the phone remote, select this ID and enter your password once. Use the same ID and password on multiple TVs to control them together. Each TV supports up to ten connected phones.</p>
@@ -229,6 +232,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv15phones"></script>
+    <script type="module" src="app.js?v=tv16ids"></script>
   </body>
 </html>

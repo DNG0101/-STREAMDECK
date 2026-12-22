@@ -283,3 +283,6 @@ button, .channel-item { touch-action:manipulation }
 #forgetAll { color:#ffa28a }
 #phoneCode { display:block; font-size:12px; margin-top:6px; color:#bcc8d2 }
 #phoneCode:empty {display:none}
+
+#publicTV { overflow-wrap:anywhere; color:var(--accent-bright) }
+#remote #playerList button { white-space:pre-line; line-height:1.6; padding-block:10px; font-variant-numeric:tabular-nums }

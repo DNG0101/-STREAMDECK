@@ -48,7 +48,22 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
  assert.equal(await tag(a),await tag(b));
  assert.notEqual(await tag(a),await tag(c));
  const m=await open(true);
- await m.click('#playerList button[data-count="3"]');
+ const listing=m.locator('#playerList button[data-count="3"]:enabled');
+ await listing.waitFor();
+ const ids=await Promise.all([a,b,c].map(tv=>tv.textContent("#publicTV")));
+ assert.equal(new Set(ids).size,3);
+ const before=await listing.innerText();
+ for(const label of ids){
+   assert.match(label,/^Lounge · [A-Z2-7]{12}$/);
+   assert(before.includes(label));
+ }
+ assert(!before.includes(await tag(a)));
+ assert(!before.includes(await tag(c)));
+ await m.reload();
+ await listing.waitFor();
+ assert.equal(await listing.innerText(),before);
+ console.log("Distinct public TV suffixes match settings before sign-in and survive reload");
+ await listing.click();
  assert.equal(await m.locator("#playerList button").count(),1);
  const login=async()=>{
    await m.fill("#remotePassword",password);
