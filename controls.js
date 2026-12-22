@@ -55,7 +55,7 @@ export function setupControls(state, play, setMode, setFavorite) {
   const stage = $("stage"), field = $("number"), pair = $("pairPhone");
   let video = $("videoPlayer"), audio, gain, level = 100, link;
   let overlayTimer, digitTimer, hideTimer, digits = "";
-  let phoneVoice=false, ducked=null, restoreTimer, voice;
+  let phoneVoice=false, source, audioRequest=0, voice;
   const root = document.documentElement;
   const inSession = () => document.fullscreenElement === root;
   const full = () => stage.classList.contains("expanded");
@@ -114,15 +114,14 @@ export function setupControls(state, play, setMode, setFavorite) {
   }
   function observe() {
     video.onvolumechange = () => {
-      if (ducked !== null && video.volume === Math.min(.25,ducked)) return;
-      ducked=null;
+      ++audioRequest;
       if (video.volume < 1 || level <= 100) {
         level = Math.round(video.volume * 100);
         if (gain) gain.gain.value = 1;
       }
       refresh();
     };
-    video.onplaying = video.onpause = () => refresh();
+    video.onplaying = video.onpause = () => {resumeOutput();refresh();};
     video.addEventListener("loadedmetadata", () => refresh());
     video.addEventListener("webkitpresentationmodechanged", () => {
       if (nativePiP()) stage.classList.remove("expanded", "mini-player");
@@ -138,8 +137,8 @@ export function setupControls(state, play, setMode, setFavorite) {
   // A MediaElementSource stays attached forever. Replace that element before
   // loading another provider, so ordinary non-CORS playback keeps its audio.
   function resetAudio() {
-    duck(false);
-    if (!gain) return false;
+    ++audioRequest;
+    if (!source) return false;
     if (nativePiP()) {
       // Native PiP belongs to the old video element; preserve a usable window
       // if changing provider requires replacing an audio-boosted element.
@@ -153,41 +152,83 @@ export function setupControls(state, play, setMode, setFavorite) {
     video.onvolumechange = video.onplaying = video.onpause = null;
     video.replaceWith(fresh);
     video = fresh;
-    gain.disconnect();
+    source.disconnect();
+    source=null;
+    gain?.disconnect();
+    $("stereo").setAttribute("aria-pressed","false");
+    $("stereo").textContent="TV stereo";
     gain = null;
     level = Math.round(video.volume * 100);
     observe();
     refresh();
     return true;
   }
-  async function volume(target) {
-    duck(false);
-    target = Math.min(200, Math.max(0, target));
-    if (target > 100 && !gain) {
-      const src = video.currentSrc;
-      if (!src) return notify("Play a channel before boosting");
-      if (new URL(src).origin !== location.origin && !video.crossOrigin)
-        return notify("Boost unavailable for this external stream. Use device volume.");
-      const current = video, token = state.playbackToken;
+  // Only a user request for boost or stereo can attach Web Audio. Ordinary
+  // playback stays native, including providers without CORS permission.
+  async function volume(target,stereoOnly=false) {
+    const request=++audioRequest;
+    target=Math.min(200,Math.max(0,target));
+    const current=video, token=state.playbackToken;
+    const valid=()=>request===audioRequest && current===video && token===state.playbackToken;
+    if ((target>100 || stereoOnly) && !gain) {
+      const src=video.currentSrc;
+      if(!src || !video.readyState) return notify("Wait for the channel to start");
+      if(new URL(src).origin!==location.origin && !video.crossOrigin)
+        return notify("This provider only supports original audio. Try an alternate audio track.");
+      const oldLevel=video.volume, wasMuted=video.muted;
       try {
-        audio ||= new AudioContext();
-        if (audio.state !== "running") {
-          if (!navigator.userActivation?.isActive) return notify("Tap Boost on the player once");
+        if(!audio || audio.state==="closed") audio=new AudioContext();
+        if(audio.state!=="running") {
+          if(!navigator.userActivation?.isActive) return notify("Tap the audio control on the player once");
           await audio.resume();
         }
-        if (current !== video || token !== state.playbackToken || gain) return;
-        const node = audio.createGain();
+        if(!valid() || gain || oldLevel!==video.volume || wasMuted!==video.muted) return;
+        if(audio.state!=="running") return notify("Audio unavailable. Try again on the player.");
+        const node=audio.createGain();
+        node.channelCount=2;
+        node.channelCountMode="explicit";
+        node.channelInterpretation="speakers";
         node.connect(audio.destination);
-        audio.createMediaElementSource(video).connect(node);
-        gain = node;
-      } catch { return notify("Audio boost unavailable in this browser"); }
+        try {
+          source=audio.createMediaElementSource(video);
+          source.connect(node);
+        } catch(error) {
+          node.disconnect();
+          if(source) {
+            source.disconnect();
+            source.connect(audio.destination);
+          }
+          throw error;
+        }
+        gain=node;
+        $("stereo").setAttribute("aria-pressed","true");
+        $("stereo").textContent="Original audio";
+      } catch {
+        if(valid()) notify("Stereo processing unavailable on this browser");
+        return;
+      }
     }
-    video.muted = false;
-    video.volume = Math.min(target, 100) / 100;
-    if (gain) gain.gain.value = Math.max(1, target / 100);
-    level = target > 100 ? target : Math.round(video.volume * 100);
-    notify("Volume " + level + "%");
+    if(stereoOnly) return notify("TV stereo on");
+    video.muted=false;
+    video.volume=Math.min(target,100)/100;
+    if(gain)gain.gain.value=Math.max(1,target/100);
+    level=target>100?target:Math.round(video.volume*100);
+    notify("Volume "+level+"%");
   }
+  function mute(value) {
+    ++audioRequest;
+    video.muted=value;
+    notify(value?"Muted":level+"%");
+  }
+  $("stereo").onclick=()=>{
+    if(source && state.selectedChannel) return play(state.selectedChannel);
+    volume(level,true);
+  };
+  function resumeOutput(){
+    if(source && audio?.state==="suspended" && !video.paused)audio.resume().catch(()=>{});
+  }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeOutput();});
+  stage.addEventListener("pointerdown",resumeOutput);
   function reveal() {
     stage.classList.remove("quiet");
     clearTimeout(hideTimer);
@@ -334,7 +375,7 @@ export function setupControls(state, play, setMode, setFavorite) {
       }
       case "down": case "up": volume(level + (action === "up" ? 5 : -5)); break;
       case "boost": volume(Math.max(100, level) + 25); break;
-      case "mute": video.muted = !video.muted; notify(video.muted ? "Muted" : level + "%"); break;
+      case "mute": mute(!video.muted); break;
       case "full": fullscreen(); break;
       case "pip": togglePiP(remote); break;
       case "popout": if (!remote) togglePiP(false, true); break;
@@ -383,30 +424,14 @@ export function setupControls(state, play, setMode, setFavorite) {
       if (!e.repeat || ["up","down"].includes(action)) command(action);
     }
   }, true);
-  function duck(armed) {
-    clearTimeout(restoreTimer);
-    if (armed) {
-      if (ducked===null && !video.muted && video.volume>.25) {
-        ducked=video.volume;
-        video.volume=.25;
-      }
-      restoreTimer=setTimeout(()=>duck(false),8500);
-    } else if (ducked!==null) {
-      const prior=ducked;
-      ducked=null;
-      video.volume=prior;
-    }
-  }
   async function spoken(intent,remote=false) {
     if (!intent || typeof intent.action!=="string") return;
-    duck(false);
     cancelEntry();
     const {action,number,query}=intent;
     const valid=Number.isSafeInteger(number) && number>=0 && number<=200;
     switch(action) {
       case "muteOn": case "muteOff":
-        video.muted=action==="muteOn";
-        return notify(video.muted?"Muted":"Sound on");
+        return mute(action==="muteOn");
       case "unboost": if (level>100) return volume(100); return notify("Boost already off");
       case "normal": return volume(100);
       case "minimum": return volume(0);
@@ -462,20 +487,18 @@ export function setupControls(state, play, setMode, setFavorite) {
     }
   }
   voice=voicePanel({
-    prepare:audioReady,
     owner(active) {
       if (active) {
         phoneVoice=false;
-        duck(false);
         link?.send({type:"voiceOff"});
       }
       refresh();
     },
-    wake:duck,
+    wake:()=>{},
     perform:spoken
   });
   function releasePhone() {
-    if (phoneVoice) duck(false);
+
     phoneVoice=false;
   }
   const dialog = $("pairing");
@@ -502,7 +525,7 @@ export function setupControls(state, play, setMode, setFavorite) {
           return;
         }
         if (data.action==="voiceWake") {
-          if (phoneVoice) duck(data.active===true);
+          // Older remotes send wake events. Never alter programme audio for them.
           return;
         }
         if (data.action==="voice") {

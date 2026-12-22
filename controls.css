@@ -250,3 +250,5 @@ button, .channel-item { touch-action:manipulation }
 .voice-trial output { font-size:14px; overflow-wrap:anywhere }
 .voice-trial button[aria-pressed=true] { color:var(--accent-bright) }
 #stage:has(#osd:not([hidden]),#pending:not([hidden])) #voiceStatus { top:auto; bottom:12% }
+#deck #audioTrack { min-height:44px; max-width:min(220px,70vw); border-radius:10px; padding:5px 8px; color:var(--text); background:var(--surface-soft); border:1px solid var(--border) }
+#deck #stereo[aria-pressed=true] { color:var(--accent-bright); border-color:var(--accent) }

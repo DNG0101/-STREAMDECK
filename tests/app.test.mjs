@@ -256,3 +256,28 @@ test("a weak first word does not overrule a strong wake with agreement on channe
   assert.equal(resolveSpeech(options,open,focused,.98,.88),"cancel");
   assert.equal(resolveSpeech(options,open,focused,.6,.35),"cancel");
 });
+
+import {preferredTrack,watchTracks} from "../channel-audio.js";
+test("prefer main stereo in the current language without overriding accessible audio",()=>{
+  const tracks=[{lang:"te",channels:"6",default:true},{lang:"en",channels:"2"},
+    {lang:"te",channels:"2",characteristics:"public.accessibility.describes-video"},
+    {lang:"te",channels:"2",name:"Commentary"},{lang:"te",channels:"2"}];
+  assert.equal(preferredTrack(tracks,-1),4);
+  assert.equal(preferredTrack(tracks,2),2);
+  assert.equal(preferredTrack(tracks.slice(0,4),0),0);
+  assert.equal(preferredTrack([{channels:"6"},{channels:"2"}],0),0);
+  assert.equal(preferredTrack([],0),-1);
+});
+test("queued changes from a disposed player cannot touch the new audio selector",async()=>{
+  const select={replaceChildren(){},hidden:false};
+  const video=new EventTarget();
+  const handlers=new Map();
+  const hls={audioTracks:[],on:(event,fn)=>handlers.set(event,fn),off:event=>handlers.delete(event)};
+  const stop=watchTracks(video,hls,{AUDIO_TRACKS_UPDATED:"updated",AUDIO_TRACK_SWITCHED:"switched"},select);
+  handlers.get("updated")();
+  stop();
+  select.hidden=false;
+  await Promise.resolve();
+  assert.equal(handlers.size,0);
+  assert.equal(select.hidden,false);
+});

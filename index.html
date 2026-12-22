@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv11speech">
+    <link rel="stylesheet" href="controls.css?v=tv12audio">
   </head>
   <body>
     <div class="app-shell">
@@ -96,6 +96,8 @@
                   <button data-act="up" aria-label="Increase volume">+</button>
                 </div>
                 <button data-act="boost" title="Add 25%, up to 200%. Resets on channel change.">Boost</button>
+                <button id="stereo" aria-pressed="false" title="Mix surround sound to stereo for TV speakers. Select again to restart with original audio.">TV stereo</button>
+                <select hidden id="audioTrack" aria-label="Channel audio track" title="Channel audio track"></select>
                 <button data-act="jump" title="Return to the last channel">↶ Jump</button>
                 <button data-act="pip" aria-pressed="false" title="Picture-in-picture">PiP</button>
                 <button id="moveMini" hidden title="Move the floating video to another corner">Move</button>
@@ -200,6 +202,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv11speech"></script>
+    <script type="module" src="app.js?v=tv12audio"></script>
   </body>
 </html>

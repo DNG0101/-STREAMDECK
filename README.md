@@ -112,7 +112,7 @@ Use video on vehicle displays only while parked and where permitted. The app res
 
 Select Audio Assistance on the player or connected remote. Choose a name and English accent, then start listening. Once saved in this browser, tap Audio Assistance to start again. Use the gear to edit the settings. Starting the other microphone stops the first one. Stop mic, “Raju stop listening”, leaving the page or losing the remote connection releases the corresponding microphone.
 
-Say the name with each command. You can also pause up to four seconds after the name. A partial command can extend the window in 1.2 second increments up to eight seconds. Numbers settle for 650 ms after a final recognition result. Keypad digits still use the four-second timer. The player briefly lowers playback while waiting for a command.
+Say the name with each command. You can also pause up to four seconds after the name. A partial command can extend the window in 1.2 second increments up to eight seconds. Numbers settle for 650 ms after a final recognition result. Keypad digits still use the four-second timer. Listening leaves the programme volume unchanged, including when a phone microphone is active.
 
 - “Raju, channel number thirty two”, “next channel”, “previous channel”, “jump back”, “play”, “pause”, “retry channel”
 - “Raju, local mode”, “favourite mode”, “add channel 32 to favourites”, “remove this channel from favourites”, “search for sports”, “open BBC News”
@@ -130,3 +130,9 @@ Open the gear beside Audio Assistance. Enter your preferred name, choose the lan
 **Local Vosk** processes each microphone packet twice. One recognizer listens for the chosen wake name and TV vocabulary. The other uses general speech to preserve searches and channel names. The player reconciles results using audio timing and cancels conflicting actions. Indian English uses the India model for free speech and the English model for TV commands (roughly 80 MB of model downloads combined). US and UK English share a single English model (roughly 41 MB). If a device struggles with both models, try US English or an installed browser language pack. Local Whisper is also available, though it can take longer to process a command.
 
 Try “sound off” and “sound on” for mute and unmute, or “picture in picture” for PiP. If there is loud dialogue, use the remote microphone closer to you. A browser may suspend capture when the page is hidden.
+
+### Channel sound on TV speakers
+
+The player keeps the original audio path for normal playback. When a surround soundtrack and a standard stereo version are both advertised for the same language, it prefers stereo unless an accessible or special track is selected. Use the audio list beside Boost to choose another available mix. The list only appears when the browser or HLS player exposes multiple tracks.
+
+If dialogue is clear but music or surround effects seem faint, try **TV stereo**. It mixes the channels into two speaker outputs. Boost shares that same output. **Original audio** restarts the channel without processing. Changing channels removes the previous processing graph. Some external providers only allow native audio. No player can recreate a missing music track that was omitted upstream.

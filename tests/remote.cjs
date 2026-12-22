@@ -306,7 +306,12 @@ await t.click("#voiceForm .button-primary");
 await t.waitForFunction(()=>window.rec?.processLocally);
 await t.evaluate(()=>say("next channel"));
 assert.match(await t.innerText("#playerTitle"),/#2/);
-await t.evaluate(()=>{say("raju");say("next channel");say("previous channel");});
+assert(await t.evaluate(()=>{
+  const volume=videoPlayer.volume;
+  say("raju");
+  return videoPlayer.volume===volume;
+}),"Voice listening must not attenuate the channel");
+await t.evaluate(()=>{say("next channel");say("previous channel");});
 await t.waitForSelector('#playerTitle:text("#3")');
 await t.click("#talk");
 assert(await t.evaluate(()=>rec.aborted));

@@ -1,5 +1,6 @@
+import {watchTracks} from "./channel-audio.js?v=tv12audio";
 import { favoriteStore } from "./favorites.js?v=tv11speech";
-import { setupControls, rememberChannel } from "./controls.js?v=tv11speech";
+import { setupControls, rememberChannel } from "./controls.js?v=tv12audio";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
@@ -485,9 +486,11 @@ async function playChannel(channel) {
       showPlayerError(title, "The browser could not play this HLS stream. It may be offline, blocked by CORS, or use an unsupported codec.");
       updateConnection("error", "Stream unavailable");
     });
+    stopTracks=watchTracks(video,state.hls,HlsPlayer.Events,qs("#audioTrack"));
     state.hls.loadSource(channel.url);
     state.hls.attachMedia(video);
   } else if (stream.kind !== "hls" || nativeHls) {
+    stopTracks=watchTracks(video,null,null,qs("#audioTrack"));
     video.src = channel.url;
     video.load();
   } else {
@@ -497,12 +500,14 @@ async function playChannel(channel) {
     return;
   }
   if (stream.kind !== "hls" || nativeHls) {
-    video.addEventListener("canplay", () => startPlayback(video, token), { once: true });
+    const ready=()=>startPlayback(video,token);
+    video.addEventListener("canplay",ready,{once:true});
+    cancelStart=()=>video.removeEventListener("canplay",ready);
   }
 }
 
 function startPlayback(video, token) {
-  if (token !== state.playbackToken) return;
+  if (token !== state.playbackToken || !video.isConnected) return;
   video.play().catch((error) => {
     if (token !== state.playbackToken) return;
     if (error.name === "NotAllowedError") showPlayerError("Press play to start", "The browser blocked autoplay with sound. Use the native player controls.");
@@ -531,7 +536,11 @@ async function getHlsPlayer() {
   return globalThis.Hls || null;
 }
 
+let stopTracks,cancelStart;
 function clearPlayer() {
+  cancelStart?.();
+  stopTracks?.();
+  cancelStart=stopTracks=null;
   if (state.hls) { state.hls.destroy(); state.hls = null; }
   const video = qs("#videoPlayer");
   video.pause();
