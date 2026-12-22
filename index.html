@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv16ids">
+    <link rel="stylesheet" href="controls.css?v=tv17shared">
   </head>
   <body>
     <div class="app-shell">
@@ -198,11 +198,16 @@
         <label>User ID<input id="playerId" autocomplete="off" required minlength="3" maxlength="32" placeholder="e.g. living-room" autocapitalize="none" spellcheck="false"></label>
         <label>Password<input id="playerPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
         <p>Your ID is visible to anyone opening the remote while this player is online. Use a nickname and a unique password. Setup is saved in this browser.</p>
+        <label class="shareOption"><input type="checkbox" id="shareNew"> Use a shared public suffix</label>
+        <p>Matching IDs and passwords will appear together. Anyone who sees a shared suffix can check password guesses offline. Use a long, randomly generated password unique to StreamDeck.</p>
         <button class="button button-primary" id="saveAccount">Enable remote sign-in</button>
       </form>
       <div id="accountInfo" hidden>
         <p>Public TV ID</p>
         <strong id="publicTV"></strong>
+        <p>Matching IDs and passwords can share a public suffix. This lets anyone check password guesses offline. Use a long, random password unique to StreamDeck.</p>
+        <label class="shareOption"><input type="checkbox" id="shareExisting"> Use a shared public suffix</label>
+        <p id="legacyHint" hidden>Recreate this older ID to enable sharing.</p>
         <p>Private group</p>
         <strong id="activeId"></strong>
         <p id="listingState" role="status"></p>
@@ -232,6 +237,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv16ids"></script>
+    <script type="module" src="app.js?v=tv17shared"></script>
   </body>
 </html>

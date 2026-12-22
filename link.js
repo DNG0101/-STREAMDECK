@@ -1,6 +1,6 @@
 // Only rendezvous uses PeerJS. Commands travel directly over WebRTC.
-import {options,presence} from "./presence.js?v=tv15phones";
-import {account,challenge,verify,opaque} from "./accounts.js?v=tv15phones";
+import {options,presence} from "./presence.js?v=tv17shared";
+import {account,challenge,verify,opaque} from "./accounts.js?v=tv17shared";
 const $ = key => document.getElementById(key);
 const id = () => crypto.randomUUID().replaceAll("-", "");
 const valid = value => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
@@ -268,7 +268,7 @@ async function deviceSecret(key,target,peer,device,name){
 async function showCode({ target, secret }) {
   const { default: qrcode } = await import("./vendor/qrcode-1.4.4.min.js");
   if (!$("pairing").open) return;
-  const url = new URL("./remote.html?v=tv15phones", location.href);
+  const url = new URL("./remote.html?v=tv17shared", location.href);
   url.hash = target + "." + secret;
   const qr = qrcode(0, "M");
   qr.addData(url.href);
@@ -562,7 +562,12 @@ export function host(ui,restore=false){
   return {target,send,close,qr,cancelQR,remove,
     get named(){return !!profile;},get connected(){return !!live.size;},get paired(){return !!devices.size;},
     get size(){return devices.size;},
-    enable(record){if(record.target===target){profile=record;advertise();}},
+    enable(record){
+      if(record.target!==target||closed)return;
+      if(profile?.suffix!==record.suffix){listing?.();listing=null;}
+      profile=record;
+      advertise();
+    },
     edit(device,changes){
       const item=devices.get(device);
       if(!item)return;

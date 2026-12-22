@@ -1,10 +1,10 @@
-import {validName} from "./accounts.js?v=tv15phones";
+import {validName,validSuffix} from "./accounts.js?v=tv17shared";
 export const options={secure:true,config:{iceServers:[
   {urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}
 ]}};
 const hub="streamdeck-active-players-v1";
 const valid=row=>validName(row?.name)&&typeof row.target==="string"&&/^[a-f0-9]{32}$/.test(row.target);
-const publicRow=r=>({name:r.name,target:r.target});
+const publicRow=r=>({name:r.name,target:r.target,...(validSuffix(r.suffix)?{suffix:r.suffix}:{})});
 const timeout=35000;
 
 // Only players compete for the rendezvous ID. Discovery never handles commands.

@@ -1,5 +1,5 @@
-import {signIn,resumeMember} from "./link.js?v=tv15phones";
-import {validName} from "./accounts.js?v=tv15phones";
+import {signIn,resumeMember} from "./link.js?v=tv17shared";
+import {validName} from "./accounts.js?v=tv17shared";
 
 const key="streamdeck:remote:group:v1";
 const id=s=>typeof s==="string" && /^[0-9a-f]{32}$/.test(s);
@@ -7,10 +7,11 @@ const id=s=>typeof s==="string" && /^[0-9a-f]{32}$/.test(s);
 export function directory(rows){
   const names=new Map();
   for(const row of rows){
-    if(!names.has(row.name))names.set(row.name,{name:row.name,members:new Map()});
-    names.get(row.name).members.set(row.target,row);
+    const key=row.name+":"+(row.suffix||"");
+    if(!names.has(key))names.set(key,{key,name:row.name,suffix:row.suffix,members:new Map()});
+    names.get(key).members.set(row.target,row);
   }
-  return [...names.values()];
+  return [...names.values()].sort((a,b)=>a.key.localeCompare(b.key));
 }
 
 export function savedGroup(){

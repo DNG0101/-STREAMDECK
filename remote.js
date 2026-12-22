@@ -1,8 +1,8 @@
 import {voicePanel} from "./voice.js?v=tv11speech";
-import {presence} from "./presence.js?v=tv15phones";
-import {directory,group,savedGroup} from "./group.js?v=tv15phones";
-import {groupTag,publicTV} from "./accounts.js?v=tv16ids";
-import { join } from "./link.js?v=tv15phones";
+import {presence} from "./presence.js?v=tv17shared";
+import {directory,group,savedGroup} from "./group.js?v=tv17shared";
+import {groupTag,publicTV,sharedSuffix} from "./accounts.js?v=tv17shared";
+import { join } from "./link.js?v=tv17shared";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -171,7 +171,7 @@ function scan(){
     if(listing===signature)return;
     listing=signature;
     const groups=directory(rows);
-    selected=groups.find(row=>row.name===selected?.name);
+    selected=groups.find(row=>row.key===selected?.key);
     if(!selected){
       selected=null;
       $("loginForm").hidden=true;
@@ -185,14 +185,14 @@ function scan(){
       button.textContent=row.name+" · Loading TV IDs…";
       Promise.all([...row.members.values()].map(publicTV)).then(labels=>{
         const count=labels.length>1?"\n"+labels.length+" TVs":"";
-        button.textContent=labels.sort().join("\n")+count;
+        button.textContent=[...new Set(labels)].sort().join("\n")+count;
         button.disabled=false;
       }).catch(()=>{button.textContent=row.name+" · TV IDs unavailable";});
-      button.setAttribute("aria-pressed",String(selected?.name===row.name));
+      button.setAttribute("aria-pressed",String(selected?.key===row.key));
       button.onclick=()=>{
         selected=row;
         for(const other of $("playerList").children)other.setAttribute("aria-pressed",String(button===other));
-        $("chosenPlayer").textContent="Password for "+row.name;
+        $("chosenPlayer").textContent="Password for "+row.name+(row.suffix?" · "+row.suffix:"");
         $("loginForm").hidden=false;
         $("remotePassword").value="";
         $("remotePassword").focus();
@@ -233,7 +233,13 @@ $("loginForm").onsubmit=async e=>{
   }
   try{
     const tag=await groupTag(row.name,password);
+    const suffix=await sharedSuffix(row.name,tag);
     if(token!==attempt)return;
+    if(row.suffix&&row.suffix!==suffix){
+      signing=false;
+      if(link)return feedback("Password does not match this group.");
+      return callbacks.ended("Password does not match this group.");
+    }
     if(link&&tag!==link.tag){
       signing=false;
       return feedback("Use the password for the current group.");

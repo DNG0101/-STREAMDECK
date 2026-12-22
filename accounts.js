@@ -17,7 +17,7 @@ export async function opaque(){
   return api;
 }
 function identity(name,target){return "streamdeck-v1/"+target+"/"+name;}
-export async function register(name,password,existingTarget){
+export async function register(name,password,existingTarget,share=false){
   if(!validName(name)||password.length<8||password.length>128)throw Error("Invalid credentials");
   const {client,server}=await opaque();
   const target=existingTarget||crypto.randomUUID().replaceAll("-","");
@@ -26,6 +26,7 @@ export async function register(name,password,existingTarget){
   const {registrationResponse}=server.createRegistrationResponse({serverSetup,userIdentifier,registrationRequest});
   const {registrationRecord}=client.finishRegistration({clientRegistrationState,registrationResponse,password});
   const record={name,target,tag:await groupTag(name,password),userIdentifier,registrationRecord,serverSetup};
+  if(share)record.suffix=await sharedSuffix(name,record.tag);
   localStorage.setItem(key,JSON.stringify(record));
   return record;
 }
@@ -47,10 +48,30 @@ export async function groupTag(name,password){
   return Array.from(new Uint8Array(bits),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n&31]).join("");
 }
 
-// Public TV identity only. It stays stable across reloads and never uses the password.
-export async function publicTV({name,target}){
+// Individual mode uses the public TV identity. Shared mode uses the advertised group.
+export async function publicTV({name,target,suffix:shared}){
+  if(validSuffix(shared))return name+" · "+shared;
   const bytes=new TextEncoder().encode("streamdeck/tv/v1/"+name+"/"+target);
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   const suffix=Array.from(new Uint8Array(hash,0,12),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n&31]).join("");
   return name+" · "+suffix;
+}
+
+// Only the optional directory suffix is advertised, never the private label.
+// Public deterministic labels permit offline guesses, so require opt-in.
+export const validSuffix=value=>typeof value==="string"&&/^[A-Z2-7]{12}$/.test(value);
+export async function sharedSuffix(name,tag){
+  if(!validName(name)||!validSuffix(tag))throw Error("Missing group identity");
+  const input=new TextEncoder().encode("streamdeck/public-group/v1/"+name+"/"+tag);
+  const hash=await crypto.subtle.digest("SHA-256",input);
+  return Array.from(new Uint8Array(hash,0,12),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n&31]).join("");
+}
+export async function shareGroup(enabled){
+  const profile=account();
+  if(!profile)throw Error("No player ID");
+  if(enabled)profile.suffix=await sharedSuffix(profile.name,profile.tag);
+  else delete profile.suffix;
+  if(account()?.target!==profile.target)throw Error("Player changed");
+  localStorage.setItem(key,JSON.stringify(profile));
+  return profile;
 }

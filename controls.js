@@ -1,8 +1,8 @@
-import {publicTV,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv16ids";
+import {publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv17shared";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
-import { host } from "./link.js?v=tv15phones";
+import { host } from "./link.js?v=tv17shared";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -654,6 +654,9 @@ export function setupControls(state, play, setMode, setFavorite) {
     $("accountForm").hidden=!!profile;
     $("accountInfo").hidden=!profile;
     $("activeId").textContent=profile?profile.name+(profile.tag?" · "+profile.tag:""):"";
+    $("shareExisting").checked=validSuffix(profile?.suffix);
+    $("shareExisting").disabled=!validSuffix(profile?.tag);
+    $("legacyHint").hidden=!profile||validSuffix(profile.tag);
     $("publicTV").textContent="";
     if(profile)publicTV(profile).then(label=>{
       if(revision===settingsRevision)$("publicTV").textContent=label;
@@ -662,6 +665,17 @@ export function setupControls(state, play, setMode, setFavorite) {
     remove.textContent="Remove ID";
     save.disabled=false;
   }
+  $("shareExisting").onchange=async e=>{
+    e.target.disabled=true;
+    try{
+      const profile=await shareGroup(e.target.checked);
+      link?.enable(profile);
+      renderSettings();
+    }catch{
+      renderSettings();
+      $("accountNote").textContent="Could not update the public suffix. Check browser storage.";
+    }
+  };
   $("playerSettings").onclick=()=>{
     renderSettings();
     settings.showModal();
@@ -683,7 +697,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     save.disabled=true;
     $("accountNote").textContent="Preparing sign-in…";
     try{
-      const profile=await register(name,$("playerPassword").value,link?.target);
+      const profile=await register(name,$("playerPassword").value,link?.target,$("shareNew").checked);
       $("accountForm").reset();
       $("listingState").textContent="Starting discovery…";
       if(link)link.enable(profile);
@@ -701,7 +715,9 @@ export function setupControls(state, play, setMode, setFavorite) {
     renderSettings();
   };
   watchAccount(()=>{
-    if(link?.named && account()?.target!==link.target)link.close("Remote settings changed in another tab",false,true);
+    const profile=account();
+    if(link?.named && profile?.target!==link.target)link.close("Remote settings changed in another tab",false,true);
+    else if(profile)link?.enable(profile);
     renderSettings();
   });
   $("forgetAll").onclick=()=>{
