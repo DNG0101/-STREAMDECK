@@ -1,5 +1,6 @@
 import {voicePanel} from "./voice.js?v=tv11speech";
-import { join } from "./link.js?v=tv11speech";
+import {presence} from "./presence.js";
+import { join,signIn } from "./link.js?v=tv13login";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -150,7 +151,61 @@ const voice=voicePanel({
     link.send({action:"voice",intent});
   }
 });
-const link = join({
+let link,stopDiscovery,selected,listing="",signing=false;
+function scan(){
+  stopDiscovery?.();
+  $("players").hidden=false;
+  $("scanState").textContent="Looking for active players…";
+  listing="";
+  $("playerList").replaceChildren();
+  $("loginForm").hidden=true;
+  selected=null;
+  $("remotePassword").value="";
+  stopDiscovery=presence(null,(rows,message)=>{
+    if(signing||link?.connected)return;
+    $("scanState").textContent=rows.length?message:"Looking for active players… Keep the player open.";
+    const signature=JSON.stringify(rows);
+    if(listing===signature)return;
+    listing=signature;
+    if(!rows.some(row=>row.target===selected?.target&&row.name===selected.name)){
+      selected=null;
+      $("loginForm").hidden=true;
+      $("remotePassword").value="";
+    }
+    $("playerList").replaceChildren(...rows.map(row=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=row.name+" · "+row.target.slice(0,6);
+      button.setAttribute("aria-pressed",String(selected?.target===row.target));
+      button.onclick=()=>{
+        selected=row;
+        for(const other of $("playerList").children)other.setAttribute("aria-pressed",String(button===other));
+        $("chosenPlayer").textContent="Password for "+row.name;
+        $("loginForm").hidden=false;
+        $("remotePassword").value="";
+        $("remotePassword").focus();
+      };
+      return button;
+    }));
+  });
+}
+$("rescan").onclick=scan;
+$("loginForm").onsubmit=e=>{
+  e.preventDefault();
+  if(!selected||signing||link)return;
+  const password=$("remotePassword").value;
+  $("remotePassword").value="";
+  if(!password)return;
+  stopDiscovery?.();
+  signing=true;
+  $("players").hidden=true;
+  $("leave").hidden=false;
+  $("leave").textContent="Cancel";
+  $("feedback").textContent="Checking your password…";
+  $("status").textContent="CONNECTING";
+  link=signIn(selected,password,callbacks);
+};
+const callbacks={
   waiting(message) {
     voice.disconnect();
     guide.close();
@@ -161,6 +216,12 @@ const link = join({
     $("feedback").textContent = message + " Keep the player open.";
   },
   ready(saved) {
+    signing=false;
+    stopDiscovery?.();
+    stopDiscovery=null;
+    $("players").hidden=true;
+    $("leave").textContent="Forget player";
+    $("leave").hidden=false;
     keys.disabled = false;
     $("leave").hidden = false;
     $("status").textContent = saved ? "CONNECTED" : "CONNECTED · THIS TAB ONLY";
@@ -202,9 +263,14 @@ const link = join({
     $("now").textContent = "Phone remote";
     $("status").textContent = "DISCONNECTED";
     $("feedback").textContent = reason;
+    link=null;
+    signing=false;
+    $("leave").textContent="Forget player";
+    scan();
   }
-});
-$("leave").onclick = () => link.close("Scan a new code to reconnect.");
+};
+link=join(callbacks);
+$("leave").onclick = () => link?.close("Select an active player or scan a pairing code.");
 if (link) $("leave").hidden = false;
 keys.onclick = e => {
   const button = e.target.closest("button");

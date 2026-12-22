@@ -136,3 +136,13 @@ Try “sound off” and “sound on” for mute and unmute, or “picture in pic
 The player keeps the original audio path for normal playback. When a surround soundtrack and a standard stereo version are both advertised for the same language, it prefers stereo unless an accessible or special track is selected. Use the audio list beside Boost to choose another available mix. The list only appears when the browser or HLS player exposes multiple tracks.
 
 If dialogue is clear but music or surround effects seem faint, try **TV stereo**. It mixes the channels into two speaker outputs. Boost shares that same output. **Original audio** restarts the channel without processing. Changing channels removes the previous processing graph. Some external providers only allow native audio. No player can recreate a missing music track that was omitted upstream.
+
+### Connect a phone without scanning
+
+1. On the player, open the gear in the top bar. Choose a public nickname (3–32 letters, digits, hyphens, dots or underscores) and a unique password of at least eight characters. Select **Enable remote sign-in**.
+2. Keep the player open. On the phone, visit [the remote](https://dng0101.github.io/-STREAMDECK/remote.html), select the ID under **Active players** and enter the password. Compare the six-character player tag with Settings if names repeat.
+3. Reopen the same pages in the same browsers to reconnect automatically. **Forget phone** revokes the current pairing and keeps the ID. **Remove ID** in Settings revokes the phone and removes the login. To change the password, remove the ID and set it up again. QR pairing remains available.
+
+IDs are public display names, not globally reserved accounts. An online player hosts a temporary discovery directory. Browsers exchange IDs and routing addresses there, separate from the private control connection. A new player takes over discovery if that host leaves. A blocked WebRTC path can prevent discovery or pairing. Existing saved phones connect to the player directly without waiting for discovery. Only one phone can control a player at a time. If a phone is already connected, forget it on the player before pairing another one.
+
+Authentication uses the bundled MIT-licensed @serenity-kit/opaque 1.1.0. The player keeps a local OPAQUE setup and registration record. The phone stores the ID and a device credential after mutual authentication. Neither browser stores the plaintext password in app storage. Use trusted browsers only. Local storage belongs to the origin, so other scripts served on the same GitHub Pages origin can access it. Clearing site data removes saved credentials. No central password recovery is available.

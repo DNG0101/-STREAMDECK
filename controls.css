@@ -252,3 +252,21 @@ button, .channel-item { touch-action:manipulation }
 #stage:has(#osd:not([hidden]),#pending:not([hidden])) #voiceStatus { top:auto; bottom:12% }
 #deck #audioTrack { min-height:44px; max-width:min(220px,70vw); border-radius:10px; padding:5px 8px; color:var(--text); background:var(--surface-soft); border:1px solid var(--border) }
 #deck #stereo[aria-pressed=true] { color:var(--accent-bright); border-color:var(--accent) }
+
+#playerSettings { font-size:20px }
+#accountDialog { width:min(420px,94vw); max-height:90dvh; overflow:auto; padding:22px; margin:auto }
+#accountDialog h2, #players h2 { margin:6px 0; font-size:20px }
+#accountDialog p, #players p { font-size:14px; line-height:1.5; color:var(--muted); margin:10px 0 }
+#accountDialog #accountNote, #players #scanState, #remoteAddress { color:var(--accent-bright) }
+#activeId,#remoteAddress,#chosenPlayer { overflow-wrap:anywhere }
+#accountDialog #removeAccount { color:#ffa28a }
+.account-fields { display:grid; gap:10px; padding-block:10px }
+.account-fields label { font-size:14px }
+.account-fields input { box-sizing:border-box; display:block; margin-top:4px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:10px; width:100%; min-width:0; padding:12px; font-size:16px }
+.player-list-title { display:flex; justify-content:space-between; gap:6px; align-items:center }
+#playerList { display:grid; gap:6px; max-height:32vh; overflow:auto }
+#remote #playerList button { text-align:left; padding-inline:12px; font-size:15px; overflow-wrap:anywhere }
+#remote #playerList button[aria-pressed=true],#remote #signIn { color:var(--accent-bright); border-color:var(--accent) }
+#remote #rescan { font-size:13px; padding:0 8px }
+#remote:has(#players:not([hidden])) fieldset:disabled { display:none }
+@media(max-width:410px) { .topbar .brand-mark {display:none} .topbar .brand small {display:none} }

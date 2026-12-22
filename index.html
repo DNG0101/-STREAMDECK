@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv12audio">
+    <link rel="stylesheet" href="controls.css?v=tv13login">
   </head>
   <body>
     <div class="app-shell">
@@ -21,6 +21,7 @@
           </span>
         </a>
         <div class="topbar-actions">
+          <button class="icon-button" id="playerSettings" type="button" aria-label="Remote sign-in settings" title="Remote sign-in settings">⚙</button>
           <button id="tvMode" class="small-button" aria-pressed="false" title="TV mode · navigate with arrows and OK">TV</button>
           <button class="icon-button" id="themeToggle" type="button" title="Toggle theme" aria-label="Toggle theme">☼</button>
           <button class="icon-button" id="aboutButton" type="button" title="About this player" aria-label="About this player">i</button>
@@ -184,6 +185,26 @@
       </main>
     </div>
 
+    <dialog id="accountDialog" class="about-dialog" aria-labelledby="accountTitle">
+      <p class="eyebrow">PHONE REMOTE</p>
+      <h2 id="accountTitle">Connect without a QR code</h2>
+      <form id="accountForm" class="account-fields">
+        <label>User ID<input id="playerId" autocomplete="off" required minlength="3" maxlength="32" placeholder="e.g. living-room" autocapitalize="none" spellcheck="false"></label>
+        <label>Password<input id="playerPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <p>Your ID is visible to anyone opening the remote while this player is online. Use a nickname and a unique password. Setup is saved in this browser.</p>
+        <button class="button button-primary" id="saveAccount">Enable remote sign-in</button>
+      </form>
+      <div id="accountInfo" hidden>
+        <strong id="activeId"></strong>
+        <p id="listingState" role="status"></p>
+        <p>Open the phone remote, select this ID and enter your password once. Only one phone controls the player at a time.</p>
+        <a href="./remote.html" target="_blank" rel="noopener" id="remoteAddress">Open phone remote</a>
+        <p>Removing this ID also revokes the saved phone. You can then set a new password.</p>
+        <button class="button button-quiet" id="removeAccount">Remove ID</button>
+      </div>
+      <p id="accountNote" role="status"></p>
+      <button type="button" id="closeAccount" class="button button-quiet">Close</button>
+    </dialog>
     <dialog id="pairing" class="about-dialog">
       <p class="eyebrow">PHONE REMOTE</p>
       <h2>Scan with your camera</h2>
@@ -202,6 +223,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv12audio"></script>
+    <script type="module" src="app.js?v=tv13login"></script>
   </body>
 </html>

@@ -24,6 +24,7 @@ jobs:
           node tests/remote.cjs
           ffmpeg -y -loglevel error -f lavfi -i color=blue:size=320x180 -f lavfi -i "aevalsrc=0.1*sin(2*PI*330*t)|0.1*sin(2*PI*550*t)|0.1*sin(2*PI*770*t)|0|0.1*sin(2*PI*990*t)|0.1*sin(2*PI*1210*t):s=48000:c=5.1" -t 18 -c:v libvpx -c:a libopus -mapping_family 1 surround.webm
           node tests/audio.cjs
+          node tests/online.cjs
       - name: Verify local recognition with synthetic speech
         run: |
           sudo apt-get update -qq

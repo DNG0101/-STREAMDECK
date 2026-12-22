@@ -1,5 +1,6 @@
 // Only rendezvous uses PeerJS. Commands travel directly over WebRTC.
-const options = { secure: true, config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] } };
+import {options,presence} from "./presence.js";
+import {account,challenge,verify,opaque} from "./accounts.js";
 const $ = key => document.getElementById(key);
 const id = () => crypto.randomUUID().replaceAll("-", "");
 const valid = value => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
@@ -32,10 +33,15 @@ async function proof(secret, message) {
   return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
-function session(role, credentials, callbacks, restored) {
+function session(role, credentials, callbacks, restored, record=null, password="") {
   const player = role === "player";
   const { target } = credentials;
   if (!player) credentials.device ||= id();
+  let stopListing,epoch=0;
+  const attemptsByTime=[];
+  const openingChannels=new Set();
+  let named=!!record,qrTimer;
+  const login=!!password;
   let peer, channel, pending, retry, deadline, heartbeat, opening;
   let closed = false, paused = false, attempts = 0, paired = restored;
   let lastSeen = Date.now(), lastTick = Date.now();
@@ -52,14 +58,34 @@ function session(role, credentials, callbacks, restored) {
     clearTimeout(retry);
     clearTimeout(opening);
     retry = pending = channel = null;
+    stopListing?.();
+    stopListing=null;
+    openingChannels.clear();
     const previous = peer;
     peer = null;
     previous?.destroy();
   }
-  function finish(reason = "Pairing removed", inform = true) {
+  function finish(reason = "Pairing removed", inform = true, disable=false) {
     if (closed) return;
     if (inform) send({ forget: true });
+    clearTimeout(qrTimer);
+    epoch++;
+    password="";
+    if(named&&!disable){
+      const old=channel;
+      channel=null;
+      delete credentials.device;
+      credentials.secret=id();
+      paired=false;
+      forget(role,target);
+      callbacks.available?.(reason);
+      if(old)setTimeout(()=>old.close(),200);
+      if(!peer?.open)schedule(true);
+      return;
+    }
     closed = true;
+    stopListing?.();
+    stopListing=null;
     events.abort();
     clearTimeout(deadline);
     clearInterval(heartbeat);
@@ -71,6 +97,7 @@ function session(role, credentials, callbacks, restored) {
   }
   function status() {
     if (paired || !player) callbacks.waiting?.(paired ? "Reconnecting automatically…" : "Connecting…");
+    else if(named) callbacks.listing?.("Reconnecting player…");
   }
   function schedule(immediate = false) {
     if (!active() || connected() || pending || retry) return;
@@ -88,9 +115,11 @@ function session(role, credentials, callbacks, restored) {
     if (channel === conn) channel = null;
     if (pending === conn) pending = null;
     conn.close();
+    if(login&&!paired)return finish("Could not sign in. Check the password or try again.",false);
     schedule();
   }
   function accept(conn) {
+    clearTimeout(qrTimer);
     clearTimeout(deadline);
     clearTimeout(retry);
     retry = pending = null;
@@ -105,13 +134,39 @@ function session(role, credentials, callbacks, restored) {
   }
 
   function watch(conn, owner) {
+    if(player && openingChannels.size>=8){conn.on("open",()=>conn.close());return;}
+    openingChannels.add(conn);
+    const version=epoch;
     const nonce = id();
-    let device, challenge, verified = false, busy = false;
+    let device, transcript, serverLoginState,clientLoginState,deviceKey, verified = false, busy = false;
+    const fail=message=>{
+      if(!player && pending===conn && !closed)finish(message,false);
+      else conn.close();
+    };
     const timeout = setTimeout(() => {
+      openingChannels.delete(conn);
       if (conn !== channel) { conn.close(); lost(conn); }
-    }, 15000);
-    const current = () => active() && owner === peer && conn.open;
-    if (!player) conn.on("open", () => conn.send({ hello: nonce, device: credentials.device }));
+    }, 25000);
+    const current = () => active() && version===epoch && owner === peer && conn.open;
+    // Bind first sign-in to both actual PeerJS endpoints. The resulting device
+    // key is independently derived on each side and never sent or advertised.
+    const context=()=>[target,player?conn.peer:owner.id,device,player?record.name:credentials.name].join(":");
+    const derive=async key=>{
+      const signed=await proof(key,"streamdeck-device-v1:"+context());
+      return Array.from(atob(signed).slice(0,16),c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join("");
+    };
+    if (!player) conn.on("open",async()=>{
+      if(!current())return;
+      if(!password)return conn.send({hello:nonce,device:credentials.device});
+      try{
+        device=credentials.device;
+        const api=await opaque();
+        if(!current())return;
+        const start=api.client.startLogin({password});
+        clientLoginState=start.clientLoginState;
+        conn.send({login:start.startLoginRequest,device});
+      }catch{fail("Password sign-in is unavailable in this browser.");}
+    });
     conn.on("data", async data => {
       if (!current() || !data || typeof data !== "object") return;
       if (channel === conn) {
@@ -124,35 +179,77 @@ function session(role, credentials, callbacks, restored) {
       if (busy || verified) return;
       busy = true;
       try {
-        if (player && !challenge && valid(data.hello)) {
+        if(player && named && !transcript && !serverLoginState && typeof data.login==="string"){
+          if(data.login.length>2048||!valid(data.device)||connected())return conn.close();
+          const now=Date.now();
+          while(attemptsByTime.length && now-attemptsByTime[0]>60000)attemptsByTime.shift();
+          if(attemptsByTime.length>=10)return conn.close();
+          attemptsByTime.push(now);
+          device=data.device;
+          const auth=await challenge(record,data.login);
+          if(!current())return;
+          serverLoginState=auth.serverLoginState;
+          conn.send({loginResponse:auth.loginResponse});
+          return;
+        }
+        if(!player && clientLoginState && !deviceKey){
+          if(typeof data.loginResponse!=="string"||data.loginResponse.length>2048)return conn.close();
+          const api=await opaque();
+          if(!current())return;
+          const result=api.client.finishLogin({clientLoginState,password,loginResponse:data.loginResponse});
+          password="";
+          clientLoginState=null;
+          if(!result)return fail("Sign-in failed. Check the player and password.");
+          deviceKey=await derive(result.sessionKey);
+          const binding=await proof(deviceKey,"phone:"+context());
+          if(current())conn.send({finish:result.finishLoginRequest,binding});
+          return;
+        }
+        if(player && serverLoginState){
+          if(typeof data.finish!=="string"||data.finish.length>2048)return conn.close();
+          deviceKey=await derive(await verify(serverLoginState,data.finish));
+          if(data.binding!==await proof(deviceKey,"phone:"+context()))return conn.close();
+          const binding=await proof(deviceKey,"player:"+context());
+          if(!current()||connected())return conn.close();
+          credentials.device=device;
+          credentials.secret=deviceKey;
+          conn.send({accepted:true,binding});
+        }else if(!player && deviceKey){
+          if(data.accepted!==true||data.binding!==await proof(deviceKey,"player:"+context())||!current()||pending!==conn)return conn.close();
+          credentials.secret=deviceKey;
+        }else{
+          if(!player && login && !paired)return conn.close();
+        if (player && !transcript && valid(data.hello)) {
           device = data.device;
           if (!valid(device) || (credentials.device && credentials.device !== device)) return conn.close();
-          challenge = [target, device, data.hello, nonce].join(".");
-          const auth = await proof(credentials.secret, "player." + challenge);
+          transcript = [target, device, data.hello, nonce].join(".");
+          const auth = await proof(credentials.secret, "player." + transcript);
           if (current()) conn.send({ nonce, auth });
           return;
         }
-        if (!player && !challenge && valid(data.nonce)) {
-          challenge = [target, credentials.device, nonce, data.nonce].join(".");
-          if (data.auth !== await proof(credentials.secret, "player." + challenge)) return conn.close();
-          const auth = await proof(credentials.secret, "phone." + challenge);
+        if (!player && !transcript && valid(data.nonce)) {
+          transcript = [target, credentials.device, nonce, data.nonce].join(".");
+          if (data.auth !== await proof(credentials.secret, "player." + transcript)) return conn.close();
+          const auth = await proof(credentials.secret, "phone." + transcript);
           if (current()) conn.send({ auth });
           return;
         }
-        if (!challenge) return conn.close();
+        if (!transcript) return conn.close();
         if (player) {
-          if (data.auth !== await proof(credentials.secret, "phone." + challenge)) return conn.close();
+          if (data.auth !== await proof(credentials.secret, "phone." + transcript)) return conn.close();
           if (!current() || (credentials.device && credentials.device !== device)) return conn.close();
           credentials.device = device;
           conn.send({ accepted: true });
         } else if (data.accepted !== true || pending !== conn) return conn.close();
+        }
+        openingChannels.delete(conn);
         verified = true;
         clearTimeout(timeout);
         accept(conn);
-      } catch { conn.close(); }
+      } catch { fail("Sign-in failed. Check the player and password."); }
       finally { busy = false; }
     });
-    const drop = () => { clearTimeout(timeout); lost(conn); };
+    const drop = () => { openingChannels.delete(conn); clearTimeout(timeout); lost(conn); };
     conn.on("close", drop);
     conn.on("error", drop);
   }
@@ -174,6 +271,9 @@ function session(role, credentials, callbacks, restored) {
       if (owner !== peer || !active()) return;
       clearTimeout(opening);
       if (!player) dial(owner);
+      else if (named) {
+        if(!stopListing)stopListing=presence(record,(_,message)=>callbacks.listing?.(message));
+      }
       else if (!paired) showCode(credentials).catch(() => finish("Unable to show pairing code"));
     });
     owner.on("connection", conn => {
@@ -182,7 +282,10 @@ function session(role, credentials, callbacks, restored) {
     });
     owner.on("call", call => call.close());
     owner.on("disconnected", () => {
-      if (peer === owner && !connected()) schedule();
+      if(peer===owner){
+        stopListing?.();stopListing=null;
+        if(!connected())schedule();
+      }
     });
     owner.on("error", error => {
       if (peer !== owner || connected()) return;
@@ -209,7 +312,7 @@ function session(role, credentials, callbacks, restored) {
   listen(window, "pagehide", () => { paused = true; dispose(); });
   listen(window, "pageshow", e => { if (e.persisted) { paused = false; wake(); } });
   listen(window, "storage", e => {
-    if (e.key === storageKey(role) && read(role)?.target !== target) finish("Pairing changed in another tab", false);
+    if ((e.key === null || e.key === storageKey(role)) && read(role)?.target !== target && (paired||!named)) finish("Pairing changed in another tab", false);
   });
   heartbeat = setInterval(() => {
     if (channel && !channel.open) lost(channel);
@@ -224,17 +327,36 @@ function session(role, credentials, callbacks, restored) {
     else if (!player && !document.hidden && now - lastSeen > 30000) lost(channel);
     else send({ ping: true });
   }, 8000);
-  if (!paired) deadline = setTimeout(() => finish("Pairing expired. Scan a new code."), 120000);
+  if (!paired && !named) deadline = setTimeout(() => finish(login?"Player unavailable. Please retry.":"Pairing expired. Scan a new code."),login?35000:120000);
   import("./vendor/peerjs-1.5.4.min.js").then(start).catch(() => {
     if (active()) callbacks.waiting?.("Cannot load peer support. Reload the page.");
   });
-  return { send, close: finish, get connected() { return connected(); }, get paired() { return paired; } };
+  return { send, close: finish, target, get named(){return named;},
+    enable(profile){
+      if(!player || closed || profile.target!==target)return;
+      record=profile;
+      named=true;
+      clearTimeout(deadline);
+      if(peer?.open&&!stopListing)stopListing=presence(record,(_,message)=>callbacks.listing?.(message));
+    },
+    qr(){
+      clearTimeout(qrTimer);
+      qrTimer=setTimeout(()=>{
+        if(!paired && !closed){
+          credentials.secret=id();
+          epoch++;
+          $("code").replaceChildren();
+          $("pairStatus").textContent="Code expired. Reopen pairing for a new code.";
+        }
+      },120000);
+      return showCode(credentials);
+    }, get connected() { return connected(); }, get paired() { return paired; } };
 }
 
 async function showCode({ target, secret }) {
   const { default: qrcode } = await import("./vendor/qrcode-1.4.4.min.js");
   if (!$("pairing").open) return;
-  const url = new URL("./remote.html?v=tv11speech", location.href);
+  const url = new URL("./remote.html?v=tv13login", location.href);
   url.hash = target + "." + secret;
   const qr = qrcode(0, "M");
   qr.addData(url.href);
@@ -247,7 +369,12 @@ async function showCode({ target, secret }) {
 }
 
 export function host(callbacks, restore = false) {
+  const profile=account();
   const saved = restore && read("player");
+  if(profile){
+    const match=saved && saved.target===profile.target;
+    return session("player",match?saved:{target:profile.target,secret:id()},callbacks,!!match,profile);
+  }
   if (restore && !saved) return null;
   if (!saved) $("pairStatus").textContent = "Preparing a private code…";
   return session("player", saved || { target: id(), secret: id() }, callbacks, !!saved);
@@ -260,8 +387,13 @@ export function join(callbacks) {
   const prior = read("phone");
   const saved = fresh && prior?.target !== target ? null : prior;
   if (!fresh && !saved) {
-    callbacks.ended("Choose Pair phone on the player and scan its QR code.");
+    callbacks.ended("Select an active player below or scan a pairing code.");
     return;
   }
   return session("phone", saved || { target, secret }, callbacks, !!saved);
+}
+
+
+export function signIn(row,password,callbacks){
+  return session("phone",{target:row.target,name:row.name,device:id()},callbacks,false,null,password);
 }

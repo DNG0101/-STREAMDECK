@@ -1,0 +1,39 @@
+// Registration stays on the player. Only OPAQUE protocol messages cross WebRTC.
+const key="streamdeck:account:v1";
+export const validName=s=>typeof s==="string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,31}$/.test(s);
+export function account(){
+  try {
+    const value=JSON.parse(localStorage.getItem(key));
+    if(validName(value?.name)&&/^[a-f0-9]{32}$/.test(value.target)&&value.registrationRecord&&value.serverSetup)return value;
+  } catch {}
+}
+export function removeAccount(){localStorage.removeItem(key);}
+export function watchAccount(fn){
+  window.addEventListener("storage",e=>{if(!e.key||e.key===key)fn();});
+}
+export async function opaque(){
+  const api=await import("./vendor/opaque-1.1.0.js");
+  await api.ready;
+  return api;
+}
+function identity(name,target){return "streamdeck-v1/"+target+"/"+name;}
+export async function register(name,password,existingTarget){
+  if(!validName(name)||password.length<8||password.length>128)throw Error("Invalid credentials");
+  const {client,server}=await opaque();
+  const target=existingTarget||crypto.randomUUID().replaceAll("-","");
+  const userIdentifier=identity(name,target),serverSetup=server.createSetup();
+  const {clientRegistrationState,registrationRequest}=client.startRegistration({password});
+  const {registrationResponse}=server.createRegistrationResponse({serverSetup,userIdentifier,registrationRequest});
+  const {registrationRecord}=client.finishRegistration({clientRegistrationState,registrationResponse,password});
+  const record={name,target,userIdentifier,registrationRecord,serverSetup};
+  localStorage.setItem(key,JSON.stringify(record));
+  return record;
+}
+export async function challenge(record,startLoginRequest){
+  const {server}=await opaque();
+  return server.startLogin({...record,startLoginRequest});
+}
+export async function verify(serverLoginState,finishLoginRequest){
+  const {server}=await opaque();
+  return server.finishLogin({serverLoginState,finishLoginRequest}).sessionKey;
+}

@@ -1,7 +1,8 @@
+import {account,removeAccount,register,validName,watchAccount} from "./accounts.js";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
-import { host } from "./link.js?v=tv11speech";
+import { host } from "./link.js?v=tv13login";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -504,6 +505,14 @@ export function setupControls(state, play, setMode, setFavorite) {
   const dialog = $("pairing");
   function connect(restore) {
     return host({
+      listing(message){$("listingState").textContent=message;},
+      available(message){
+        releasePhone();
+        cancelEntry();
+        pair.textContent=pairLabel;
+        pair.title="";
+        notify(message);
+      },
       ready(saved) {
         if (dialog.open) dialog.close();
         pair.textContent = "Forget phone";
@@ -566,9 +575,62 @@ export function setupControls(state, play, setMode, setFavorite) {
     }, restore);
   }
   link = connect(true);
-  if (link) pair.textContent = "Forget phone · waiting";
+  if (link?.paired) pair.textContent = "Forget phone · waiting";
+  const settings=$("accountDialog"),save=$("saveAccount"),remove=$("removeAccount");
+  $("remoteAddress").textContent=$("remoteAddress").href;
+  function renderSettings(){
+    const profile=account();
+    $("accountForm").hidden=!!profile;
+    $("accountInfo").hidden=!profile;
+    $("activeId").textContent=profile?profile.name+" · "+profile.target.slice(0,6):"";
+    $("accountNote").textContent="";
+    remove.textContent="Remove ID";
+    save.disabled=false;
+  }
+  $("playerSettings").onclick=()=>{
+    renderSettings();
+    settings.showModal();
+    if(!account())$("playerId").focus();
+  };
+  $("closeAccount").onclick=()=>settings.close();
+  settings.onclose=()=>$("accountForm").reset();
+  $("accountForm").onsubmit=async e=>{
+    e.preventDefault();
+    const name=$("playerId").value.trim();
+    if(save.disabled||account())return;
+    if(!validName(name)){
+      $("accountNote").textContent="Use 3–32 letters, numbers, dots, hyphens or underscores. Start with a letter or number.";
+      return;
+    }
+    if(!window.RTCPeerConnection||!crypto.randomUUID||!crypto.subtle||!window.WebAssembly){
+      $("accountNote").textContent="This browser cannot host password sign-in.";return;
+    }
+    save.disabled=true;
+    $("accountNote").textContent="Preparing sign-in…";
+    try{
+      const profile=await register(name,$("playerPassword").value,link?.target);
+      $("accountForm").reset();
+      $("listingState").textContent="Starting discovery…";
+      if(link)link.enable(profile);
+      else link=connect(true);
+      renderSettings();
+    }catch{
+      save.disabled=false;
+      $("accountNote").textContent="Could not save your ID. Check browser storage and reload.";
+    }
+  };
+  remove.onclick=()=>{
+    if(remove.textContent==="Remove ID"){remove.textContent="Confirm removal";return;}
+    try{removeAccount();}catch{$("accountNote").textContent="Could not remove this ID.";return;}
+    link?.close("Remote ID removed",true,true);
+    renderSettings();
+  };
+  watchAccount(()=>{
+    if(link?.named && account()?.target!==link.target)link.close("Remote settings changed in another tab",false,true);
+    renderSettings();
+  });
   pair.onclick = async () => {
-    if (link) return link.close();
+    if (link?.paired) return link.close();
     audioReady();
     if (!inSession() && document.fullscreenEnabled) {
       try {
@@ -585,8 +647,9 @@ export function setupControls(state, play, setMode, setFavorite) {
       return;
     }
     dialog.showModal();
-    dialog.onclose = () => { if (!link?.paired) link?.close(); };
-    link = connect(false);
+    dialog.onclose = () => { if (!link?.paired&&!link?.named) link?.close(); };
+    if(link?.named)link.qr().catch(()=>{ $("pairStatus").textContent="Unable to show pairing code"; });
+    else link = connect(false);
   };
   function audioReady() {
     try { audio ||= new AudioContext(); audio.resume().catch(() => {}); } catch {}
