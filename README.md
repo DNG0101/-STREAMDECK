@@ -140,8 +140,12 @@ If dialogue is clear but music or surround effects seem faint, try **TV stereo**
 ### Connect a phone without scanning
 
 1. On the player, open the gear in the top bar. Choose a public nickname (3–32 letters, digits, hyphens, dots or underscores) and a unique password of at least eight characters. Select **Enable remote sign-in**.
-2. Keep the player open. On the phone, visit [the remote](https://dng0101.github.io/-STREAMDECK/remote.html), select the ID under **Active players** and enter the password. Compare the six-character player tag with Settings if names repeat.
+2. Keep the player open. On the phone, visit [the remote](https://dng0101.github.io/-STREAMDECK/remote.html), select the ID under **Active players** and enter the password. All discoverable TVs with that exact ID appear together. Each independently checks the password. Only successful matches receive commands. A private 12-character group label appears on the remote and in newly configured TV settings.
 3. Reopen the same pages in the same browsers to reconnect automatically. **Forget phone** revokes the current pairing and keeps the ID. **Remove ID** in Settings revokes the phone and removes the login. To change the password, remove the ID and set it up again. QR pairing remains available.
+
+**Add TVs** looks for more players with this ID. Select the ID and enter the same password to include new TVs. Previously remembered TVs retry independently. Phones paired before group support can use **Forget player** and sign in again to enable grouping. **Forget group** clears saved connections on the phone and notifies reachable TVs. Revoke an offline pairing on the TV itself.
+
+The phone shows the guide and feedback from one connected TV and switches sources if it drops. Commands are sent once to each connected member. Next, previous, volume steps and jump operate relative to each TV. Use the same playlists and favourites for consistent results, or enter a channel number to align players. Commands sent during disconnection are never replayed. Browser restrictions still apply to native fullscreen and picture-in-picture.
 
 IDs are public display names, not globally reserved accounts. An online player hosts a temporary discovery directory. Browsers exchange IDs and routing addresses there, separate from the private control connection. A new player takes over discovery if that host leaves. A blocked WebRTC path can prevent discovery or pairing. Existing saved phones connect to the player directly without waiting for discovery. Only one phone can control a player at a time. If a phone is already connected, forget it on the player before pairing another one.
 

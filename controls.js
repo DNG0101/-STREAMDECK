@@ -1,8 +1,8 @@
-import {account,removeAccount,register,validName,watchAccount} from "./accounts.js";
+import {account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv14groups";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
-import { host } from "./link.js?v=tv13login";
+import { host } from "./link.js?v=tv14groups";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -526,6 +526,11 @@ export function setupControls(state, play, setMode, setFavorite) {
         cancelEntry();
       },
       receive(data) {
+        if(data.action==="groupState"){
+          if(["play","pause","muteOn","muteOff","fullOn","fullOff","pipOn","pipOff"].includes(data.value))
+            spoken({action:data.value},true);
+          return;
+        }
         if (data.action==="voiceOwner") {
           if (data.active===true) {
             voice.stop("Phone microphone selected");
@@ -582,7 +587,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     const profile=account();
     $("accountForm").hidden=!!profile;
     $("accountInfo").hidden=!profile;
-    $("activeId").textContent=profile?profile.name+" · "+profile.target.slice(0,6):"";
+    $("activeId").textContent=profile?profile.name+(profile.tag?" · "+profile.tag:""):"";
     $("accountNote").textContent="";
     remove.textContent="Remove ID";
     save.disabled=false;

@@ -1,6 +1,8 @@
 import {voicePanel} from "./voice.js?v=tv11speech";
-import {presence} from "./presence.js";
-import { join,signIn } from "./link.js?v=tv13login";
+import {presence} from "./presence.js?v=tv14groups";
+import {directory,group,savedGroup} from "./group.js?v=tv14groups";
+import {groupTag} from "./accounts.js?v=tv14groups";
+import { join } from "./link.js?v=tv14groups";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -151,7 +153,7 @@ const voice=voicePanel({
     link.send({action:"voice",intent});
   }
 });
-let link,stopDiscovery,selected,listing="",signing=false;
+let link,stopDiscovery,selected,listing="",signing=false,adding=false,attempt=0;
 function scan(){
   stopDiscovery?.();
   $("players").hidden=false;
@@ -162,21 +164,25 @@ function scan(){
   selected=null;
   $("remotePassword").value="";
   stopDiscovery=presence(null,(rows,message)=>{
-    if(signing||link?.connected)return;
+    if(signing||(!adding&&link?.connected))return;
+    if(adding)rows=rows.filter(row=>row.name===link?.name&&!link.has(row.target));
     $("scanState").textContent=rows.length?message:"Looking for active players… Keep the player open.";
     const signature=JSON.stringify(rows);
     if(listing===signature)return;
     listing=signature;
-    if(!rows.some(row=>row.target===selected?.target&&row.name===selected.name)){
+    const groups=directory(rows);
+    selected=groups.find(row=>row.name===selected?.name);
+    if(!selected){
       selected=null;
       $("loginForm").hidden=true;
       $("remotePassword").value="";
     }
-    $("playerList").replaceChildren(...rows.map(row=>{
+    $("playerList").replaceChildren(...groups.map(row=>{
       const button=document.createElement("button");
       button.type="button";
-      button.textContent=row.name+" · "+row.target.slice(0,6);
-      button.setAttribute("aria-pressed",String(selected?.target===row.target));
+      button.dataset.count=row.members.size;
+      button.textContent=row.name+" · "+row.members.size+(row.members.size===1?" TV":" TVs");
+      button.setAttribute("aria-pressed",String(selected?.name===row.name));
       button.onclick=()=>{
         selected=row;
         for(const other of $("playerList").children)other.setAttribute("aria-pressed",String(button===other));
@@ -190,22 +196,65 @@ function scan(){
   });
 }
 $("rescan").onclick=scan;
-$("loginForm").onsubmit=e=>{
+function stopScan(){
+  stopDiscovery?.();
+  stopDiscovery=null;
+  adding=false;
+  $("players").hidden=true;
+  $("remotePassword").value="";
+  $("findMore").textContent="Add TVs";
+}
+$("findMore").onclick=()=>{
+  if(adding)return stopScan();
+  adding=true;
+  $("findMore").textContent="Cancel";
+  scan();
+};
+$("loginForm").onsubmit=async e=>{
   e.preventDefault();
-  if(!selected||signing||link)return;
+  if(!selected||signing||(link&&!adding))return;
   const password=$("remotePassword").value;
   $("remotePassword").value="";
   if(!password)return;
-  stopDiscovery?.();
+  const row=selected,token=++attempt;
   signing=true;
-  $("players").hidden=true;
-  $("leave").hidden=false;
-  $("leave").textContent="Cancel";
-  $("feedback").textContent="Checking your password…";
-  $("status").textContent="CONNECTING";
-  link=signIn(selected,password,callbacks);
+  stopScan();
+  if(!link){
+    $("leave").hidden=false;
+    $("leave").textContent="Cancel";
+    $("feedback").textContent="Checking your password…";
+    $("status").textContent="CONNECTING";
+  }
+  try{
+    const tag=await groupTag(row.name,password);
+    if(token!==attempt)return;
+    if(link&&tag!==link.tag){
+      signing=false;
+      return feedback("Use the password for the current group.");
+    }
+    if(link)signing=false;
+    else link=group({name:row.name,tag},callbacks);
+    link.add(row.members.values(),password);
+  }catch{
+    if(token!==attempt)return;
+    signing=false;
+    if(link)feedback("Unable to add TVs.");
+    else callbacks.ended("Unable to sign in. Check browser support and try again.");
+  }
 };
 const callbacks={
+  switchSource(){
+    guide.close();
+    version=undefined;
+    requestId++;
+  },
+  count(name,tag,online,total,pending){
+    $("groupInfo").hidden=false;
+    $("groupCount").textContent=online+" of "+total+(total===1?" TV":" TVs")+" connected"+(pending?" · Checking "+pending:"");
+    $("groupName").textContent=name+" · "+tag;
+    $("findMore").disabled=!!pending;
+    $("leave").textContent="Forget group";
+  },
   waiting(message) {
     voice.disconnect();
     guide.close();
@@ -215,12 +264,10 @@ const callbacks={
     $("status").textContent = "RECONNECTING";
     $("feedback").textContent = message + " Keep the player open.";
   },
-  ready(saved) {
+  ready(saved,grouped=false) {
     signing=false;
-    stopDiscovery?.();
-    stopDiscovery=null;
-    $("players").hidden=true;
-    $("leave").textContent="Forget player";
+    if(!adding)stopScan();
+    $("leave").textContent=grouped?"Forget group":"Forget player";
     $("leave").hidden=false;
     keys.disabled = false;
     $("leave").hidden = false;
@@ -253,6 +300,9 @@ const callbacks={
     feedback(state.note);
   },
   ended(reason) {
+    attempt++;
+    stopScan();
+    $("groupInfo").hidden=true;
     voice.disconnect();
     guide.close();
     awake.checked = false;
@@ -269,8 +319,15 @@ const callbacks={
     scan();
   }
 };
-link=join(callbacks);
-$("leave").onclick = () => link?.close("Select an active player or scan a pairing code.");
+const remembered=savedGroup();
+const qr=/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash);
+function restore(){
+  if(qr)return join(callbacks);
+  try{if(localStorage.getItem("streamdeck:remote:v4:phone"))return join(callbacks);}catch{}
+  return remembered?group(remembered,callbacks):join(callbacks);
+}
+link=restore();
+$("leave").onclick = () => link?link.close("Select an active player or scan a pairing code."):callbacks.ended("Sign-in cancelled.");
 if (link) $("leave").hidden = false;
 keys.onclick = e => {
   const button = e.target.closest("button");

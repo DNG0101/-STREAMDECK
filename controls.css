@@ -270,3 +270,9 @@ button, .channel-item { touch-action:manipulation }
 #remote #rescan { font-size:13px; padding:0 8px }
 #remote:has(#players:not([hidden])) fieldset:disabled { display:none }
 @media(max-width:410px) { .topbar .brand-mark {display:none} .topbar .brand small {display:none} }
+
+#groupInfo { margin-top: .65rem; border-top: 1px solid #ffffff26; padding-top: .6rem; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.2rem .5rem; align-items:center; text-align:left; }
+#groupName { font: .8rem monospace; overflow-wrap:anywhere; color:#bcc8d2; }
+#groupCount { font-size:.88rem; }
+#groupInfo #findMore { grid-column:2; grid-row:1/3; min-height:44px; padding:.4rem .7rem; }
+#activeId { overflow-wrap:anywhere; }

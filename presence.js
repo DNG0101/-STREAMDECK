@@ -1,4 +1,4 @@
-import {validName} from "./accounts.js";
+import {validName} from "./accounts.js?v=tv14groups";
 export const options={secure:true,config:{iceServers:[
   {urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}
 ]}};

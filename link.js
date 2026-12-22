@@ -1,6 +1,6 @@
 // Only rendezvous uses PeerJS. Commands travel directly over WebRTC.
-import {options,presence} from "./presence.js";
-import {account,challenge,verify,opaque} from "./accounts.js";
+import {options,presence} from "./presence.js?v=tv14groups";
+import {account,challenge,verify,opaque} from "./accounts.js?v=tv14groups";
 const $ = key => document.getElementById(key);
 const id = () => crypto.randomUUID().replaceAll("-", "");
 const valid = value => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
@@ -33,7 +33,7 @@ async function proof(secret, message) {
   return btoa(String.fromCharCode(...new Uint8Array(signature)));
 }
 
-function session(role, credentials, callbacks, restored, record=null, password="") {
+function session(role, credentials, callbacks, restored, record=null, password="", managed=false) {
   const player = role === "player";
   const { target } = credentials;
   if (!player) credentials.device ||= id();
@@ -89,7 +89,7 @@ function session(role, credentials, callbacks, restored, record=null, password="
     events.abort();
     clearTimeout(deadline);
     clearInterval(heartbeat);
-    forget(role, target);
+    if(!managed) forget(role, target);
     $("code")?.replaceChildren();
     callbacks.ended(reason);
     // Allow the final unpair packet to drain before closing the channel.
@@ -130,12 +130,14 @@ function session(role, credentials, callbacks, restored, record=null, password="
     attempts = 0;
     lastTick = lastSeen = Date.now();
     $("code")?.replaceChildren();
-    callbacks.ready(remember(role, credentials));
+    if(managed) callbacks.ready(credentials);
+    else callbacks.ready(remember(role, credentials));
   }
 
   function watch(conn, owner) {
     if(player && openingChannels.size>=8){conn.on("open",()=>conn.close());return;}
     openingChannels.add(conn);
+    let lastSequence=0;
     const version=epoch;
     const nonce = id();
     let device, transcript, serverLoginState,clientLoginState,deviceKey, verified = false, busy = false;
@@ -173,6 +175,10 @@ function session(role, credentials, callbacks, restored, record=null, password="
         lastSeen = Date.now();
         if (data.forget) return finish("Pairing removed on the other device", false);
         if (data.ping) return send({ pong: true });
+        if(player && data.sequence!==undefined){
+          if(!Number.isSafeInteger(data.sequence)||data.sequence<=lastSequence)return;
+          lastSequence=data.sequence;
+        }
         if (!data.pong) callbacks.receive(data);
         return;
       }
@@ -311,7 +317,7 @@ function session(role, credentials, callbacks, restored, record=null, password="
   listen(document, "visibilitychange", () => { if (!document.hidden) wake(); });
   listen(window, "pagehide", () => { paused = true; dispose(); });
   listen(window, "pageshow", e => { if (e.persisted) { paused = false; wake(); } });
-  listen(window, "storage", e => {
+  if(!managed) listen(window, "storage", e => {
     if ((e.key === null || e.key === storageKey(role)) && read(role)?.target !== target && (paired||!named)) finish("Pairing changed in another tab", false);
   });
   heartbeat = setInterval(() => {
@@ -356,7 +362,7 @@ function session(role, credentials, callbacks, restored, record=null, password="
 async function showCode({ target, secret }) {
   const { default: qrcode } = await import("./vendor/qrcode-1.4.4.min.js");
   if (!$("pairing").open) return;
-  const url = new URL("./remote.html?v=tv13login", location.href);
+  const url = new URL("./remote.html?v=tv14groups", location.href);
   url.hash = target + "." + secret;
   const qr = qrcode(0, "M");
   qr.addData(url.href);
@@ -395,5 +401,9 @@ export function join(callbacks) {
 
 
 export function signIn(row,password,callbacks){
-  return session("phone",{target:row.target,name:row.name,device:id()},callbacks,false,null,password);
+  return session("phone",{target:row.target,name:row.name,device:id()},callbacks,false,null,password,true);
+}
+
+export function resumeMember(credentials,callbacks){
+  return session("phone",credentials,callbacks,true,null,"",true);
 }

@@ -25,7 +25,7 @@ export async function register(name,password,existingTarget){
   const {clientRegistrationState,registrationRequest}=client.startRegistration({password});
   const {registrationResponse}=server.createRegistrationResponse({serverSetup,userIdentifier,registrationRequest});
   const {registrationRecord}=client.finishRegistration({clientRegistrationState,registrationResponse,password});
-  const record={name,target,userIdentifier,registrationRecord,serverSetup};
+  const record={name,target,tag:await groupTag(name,password),userIdentifier,registrationRecord,serverSetup};
   localStorage.setItem(key,JSON.stringify(record));
   return record;
 }
@@ -36,4 +36,13 @@ export async function challenge(record,startLoginRequest){
 export async function verify(serverLoginState,finishLoginRequest){
   const {server}=await opaque();
   return server.finishLogin({serverLoginState,finishLoginRequest}).sessionKey;
+}
+
+// Private display label only. Never publish it in presence or use it for login.
+export async function groupTag(name,password){
+  const bytes=s=>new TextEncoder().encode(s);
+  const key=await crypto.subtle.importKey("raw",bytes(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",
+    salt:bytes("streamdeck/private-label/v1/"+name),iterations:600000},key,96);
+  return Array.from(new Uint8Array(bits),n=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n&31]).join("");
 }
