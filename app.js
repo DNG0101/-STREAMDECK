@@ -1,5 +1,5 @@
-import { favoriteStore } from "./favorites.js?v=tv7modes";
-import { setupControls, rememberChannel } from "./controls.js?v=tv7modes";
+import { favoriteStore } from "./favorites.js?v=tv8screen";
+import { setupControls, rememberChannel } from "./controls.js?v=tv8screen";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
@@ -67,6 +67,14 @@ function setText(selector, value) { const node = qs(selector); if (node) node.te
 
 function bootstrap() {
   bindEvents();
+  const library = qs("#library");
+  function expand(open) {
+    library.setAttribute("aria-expanded", String(open));
+    library.textContent = open ? "Playlist ▴" : "Playlist ▾";
+    qs("#playlistForm").hidden = qs(".helper-text").hidden = !open;
+  }
+  library.onclick = () => expand(qs("#playlistForm").hidden);
+  expand(false);
   controls = setupControls(state, playChannel, setMode, setFavorite);
   window.addEventListener("storage", event => {
     if (!state.store || (event.key !== null && event.key !== state.store.key)) return;
@@ -343,6 +351,9 @@ function renderDirectory() {
     favorites: state.favorites, recent: state.recent
   });
   const list = qs("#channelList");
+  const focused = document.activeElement;
+  const oldRow = focused.closest(".channel-item");
+  const oldIndex = oldRow ? Array.prototype.indexOf.call(list.children,oldRow) : -1;
   list.textContent = "";
   if (!state.filteredChannels.length) {
     const empty = document.createElement("div");
@@ -354,6 +365,11 @@ function renderDirectory() {
     const fragment = document.createDocumentFragment();
     state.filteredChannels.slice(0, state.visibleLimit).forEach((channel) => fragment.append(createChannelItem(channel)));
     list.append(fragment);
+  }
+  if (oldIndex >= 0 && document.documentElement.classList.contains("tv")) {
+    const row = list.children[Math.min(oldIndex,list.children.length - 1)];
+    const next = focused === oldRow ? row : row?.querySelector("button");
+    (next?.matches(".channel-item,button") ? next : qs("#backPlayer")).focus({preventScroll:true});
   }
   qs("#loadMoreButton").hidden = state.filteredChannels.length <= state.visibleLimit;
   setText("#directorySummary", state.channels.length ? `${state.filteredChannels.length.toLocaleString()} result${state.filteredChannels.length === 1 ? "" : "s"}` : "No channels loaded");
@@ -409,6 +425,9 @@ async function playChannel(channel) {
   if (state.favoriteMode && !state.favorites.includes(channel.id)) return showToast("Switch to Local mode to play this channel");
   const token = ++state.playbackToken;
   rememberChannel(state, channel);
+  if (document.activeElement.closest(".channel-item") && !document.documentElement.classList.contains("tv") &&
+      !qs("#stage").classList.contains("mini-player") && matchMedia("(max-width: 740px)").matches)
+    qs("#stage").scrollIntoView({block:"start"});
   addRecent(channel.id);
   renderDirectory();
   clearPlayer();

@@ -63,7 +63,7 @@ html:has(body.cinema), body.cinema { overflow:hidden }
 #stage.mini-player #playerScreen { width:100%; aspect-ratio:16/9; height:auto; min-height:0 }
 #stage.mini-player video { object-fit:contain }
 #stage.mini-player #deck { justify-content:center; padding:6px; gap:6px }
-#stage.mini-player #deck > :not([data-act=pip]):not([data-act=popout]):not([data-act=full]) { display:none }
+#stage.mini-player #deck > :not(#moveMini):not([data-act=pip]):not([data-act=popout]):not([data-act=full]) { display:none }
 #stage.mini-player #deck button { flex:1; min-height:36px; font-size:12px }
 #stage.mini-player #osd { max-width:95%; font-size:12px; padding:6px 9px }
 #stage.mini-player #pending { font-size:24px }
@@ -105,3 +105,130 @@ html:has(body.cinema), body.cinema { overflow:hidden }
 #choices .guide-star { flex:none; width:46px; justify-content:center; font-size:24px; padding:0 }
 #remote #star[aria-pressed=true], #deck [data-act=star][aria-pressed=true],
 #choices .guide-star[aria-pressed=true] { color:var(--accent-bright) }
+
+/* Flexible player and navigation for keyboards, touch and directional remotes. */
+html { scroll-padding-top:82px }
+button, .channel-item { touch-action:manipulation }
+:focus-visible, .tv :focus, .tv .file-button:focus-within {
+  outline:3px solid var(--accent-bright); outline-offset:-3px
+}
+#tvMode[aria-pressed=true] { color:var(--accent-bright); border-color:var(--accent) }
+#library { border:0; padding:0 6px; background:transparent; color:var(--text); font-weight:700; min-height:44px; font-size:18px }
+.main-content { padding-top:14px }
+.playlist-bar { padding:8px 16px; margin-bottom:12px }
+.playlist-bar .eyebrow { display:none }
+.playlist-form { margin-top:8px }
+#connectionState { min-width:0; overflow-wrap:anywhere }
+.directory, .workspace, #remote fieldset, #pad, .channel-item, #remote button { min-width:0 }
+.directory-header { flex-wrap:wrap; gap:6px }
+.directory-header > div { flex:1 }
+.filter-tabs { flex-wrap:wrap }
+#deck button, .icon-button, .small-button, .filter-tab, .favorite-button, .load-more, .button,
+#number, .search-box input, .group-select-wrap select { min-height:44px; min-width:44px }
+#deck button, .filter-tab, .small-button { font-size:14px }
+.favorite-button { font-size:22px }
+.channel-name { font-size:14px }
+.channel-subtitle { font-size:12px }
+#remote button { min-height:48px; overflow-wrap:anywhere }
+#remote { padding-bottom:calc(14px + env(safe-area-inset-bottom,0px)) }
+#guide { height:90vh; height:94dvh }
+#guide #choices { min-height:60px }
+#guide[open] { overflow-y:auto }
+#guide header, #guide input, #guide .scope, #guide footer { flex-shrink:0 }
+.cinema #deck { max-height:56vh; overflow:auto; top:max(8px,env(safe-area-inset-top,0px)) }
+.cinema .quiet { cursor:none }
+#stage.mini-player {
+  width: min(360px,calc(100vw - 20px),80vh);
+  max-height:calc(100vh - 20px); max-height:calc(100dvh - 20px);
+  right:max(10px,env(safe-area-inset-right,0px)); bottom:max(10px,env(safe-area-inset-bottom,0px));
+  border-radius:14px; overflow:auto; box-shadow:0 10px 40px #000a
+}
+#stage.mini-player[data-corner=bl], #stage.mini-player[data-corner=tl] {
+  left:max(10px,env(safe-area-inset-left,0px)); right:auto
+}
+#stage.mini-player[data-corner=tl], #stage.mini-player[data-corner=tr] {
+  top:max(10px,env(safe-area-inset-top,0px)); bottom:auto
+}
+#stage.mini-player #deck { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px }
+#stage.mini-player #deck #moveMini { display:block }
+#stage.mini-player #deck button { min-height:44px; padding:2px; font-size:13px }
+#stage.mini-player #deck #moveMini { order:1 }
+#stage.mini-player #osd { font-size:11px; max-width:90%; max-height:35%; overflow:hidden }
+#stage.mini-player #playerScreen { max-height:calc(100vh - 125px) }
+@media (min-width:741px) and (max-width:980px) {
+  .workspace { grid-template-columns:minmax(0,1fr) minmax(284px,36%); gap:10px }
+  .main-content { padding-inline:10px }
+  .directory { padding:10px }
+  .player-screen { min-height:0 }
+}
+@media (max-width:740px) {
+  html { scroll-padding-top:64px }
+  .topbar { height:56px; padding:0 10px }
+  .main-content { padding:8px 8px 32px }
+  .workspace { gap:10px; grid-template-columns:minmax(0,1fr) }
+  .playlist-bar { padding:4px 8px; margin-bottom:8px }
+  .playlist-form { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .playlist-form .button { white-space:normal; padding-inline:5px }
+  .playlist-form input { grid-column:1/-1 }
+  .section-heading { align-items:center; gap:4px }
+  .connection-state { font-size:11px }
+  .player-screen { min-height:0 }
+  .player-empty { padding:6px }
+  .player-empty h2 { margin:3px 0; font-size:17px }
+  .player-empty .empty-orb { display:none }
+  .player-info { padding:10px; gap:8px }
+  .player-actions { margin-left:0; width:auto; flex-wrap:wrap }
+  .now-playing-copy h2, .now-playing-copy p:last-child { max-width:calc(100vw - 110px) }
+  .directory { padding:10px }
+  .directory-header h2 { font-size:16px }
+  .filter-tab { padding:6px }
+  .topbar-actions { gap:2px }
+  .brand { gap:5px; letter-spacing:.02em }
+  .brand strong { font-size:12px }
+  .brand-mark { width:26px; height:26px }
+  #deck button { font-size:13px; min-height:46px }
+  #stage:not(.mini-player):not(.expanded) #deck button { flex-grow:1 }
+  #number { width:100%; min-height:46px }
+  #tune { flex:1 1 68px; min-width:68px }
+  .search-box input, input[type=url], .group-select-wrap select { font-size:16px }
+  #remote { padding:10px }
+  #remote header { gap:4px }
+  #remote #leave { padding-inline:6px }
+  #remote fieldset, #pad { gap:6px }
+  #remote fieldset button { font-size:14px }
+  #guide { padding:10px }
+}
+@media (max-height:580px) and (orientation:landscape) {
+  html { scroll-padding-top:8px }
+  .topbar { position:static; height:48px; padding-inline:10px }
+  .main-content { padding:6px 10px 22px }
+  .playlist-bar { margin-bottom:6px; padding:0 8px }
+  .workspace { gap:10px }
+  .directory { padding:10px; min-height:0 }
+  .directory-header, .filter-tabs { margin:4px 0 }
+  .directory-summary { padding:6px 0 }
+  .channel-list { max-height:52vh }
+  #stage:not(.mini-player):not(.expanded) #playerScreen { max-height:62vh; min-height:0; width:100% }
+  #deck { padding:6px; gap:5px }
+  #deck button { min-height:48px }
+  #remote { width:min(100%,840px); display:grid; grid-template-columns:minmax(180px,34%) 1fr; gap:8px; align-content:start }
+  #remote header, #remote section { grid-column:1; margin:0; padding:6px; flex-wrap:wrap }
+  #remote fieldset { grid-column:2; grid-row:1/4; gap:5px }
+  #remote #pad { margin-top:0; gap:5px }
+  #remote fieldset button { min-height:44px }
+  #guide { gap:4px; padding:6px; width:min(96vw,700px) }
+  #guide[open] { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto minmax(70px,1fr) auto }
+  #guide #choices, #guide footer { grid-column:1/-1 }
+}
+.tv .main-content { max-width:1920px; padding-inline:2vw }
+.tv .channel-name, .tv #deck button, .tv .small-button, .tv .filter-tab, .tv input, .tv select {
+  font-size:clamp(16px,1.05vw,24px)
+}
+.tv .channel-subtitle, .tv .directory-summary { font-size:15px }
+.tv button, .tv #deck button, .tv .channel-item { min-height:52px }
+.tv .channel-item:focus { outline:4px solid var(--accent-bright); outline-offset:-4px }
+.tv .channel-list { max-height:65vh }
+@media (max-width:380px) {
+  .tv .topbar .brand-mark { display:none }
+  .tv .topbar #tvMode { font-size:14px }
+}

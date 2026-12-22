@@ -99,3 +99,11 @@ The player starts in **Local mode** for each playlist load. Tap the mode button 
 Star the playing channel on either device or tap a star beside any channel in the directory. Favourites stay in the player browser after you disconnect or refresh. Clearing site data removes them. The phone receives channel details and star status through the paired connection. It cannot read arbitrary browser storage.
 
 Switching modes or removing the current star leaves playback running. CH + and CH − follow playlist order within the selected mode, even during a search. If the current channel is outside the list, CH + starts at the first favourite and CH − at the last. Numbers stay unchanged. In Favourite mode, direct tuning and Jump only select favourites. Switch to Local mode to browse other channels.
+
+## TV, PC, phone and parked displays
+
+Use **TV** in the header to turn on larger labels and directional navigation. Recognised TV browsers enable it automatically. Use arrows to move focus and OK or Enter to select. **Channels** moves to the channel list. Use **Player** to return. Compatible remotes can send channel and playback keys. Switch TV mode off for desktop arrow shortcuts. Expand **Playlist** to load a URL or file.
+
+Use video on vehicle displays only while parked and where permitted. The app respects platform restrictions. Screen size alone cannot determine whether a vehicle is stationary.
+
+**PiP** on the player requests native picture-in-picture for a loaded video where the browser permits it. Safari's presentation mode is also supported. When native PiP is unavailable, or when you request PiP from the phone remote, the video floats within the player page. Use **Move** to change corners, **Pop out** to request a separate window when available, and **Exit PiP** to return. The in-page player requires the tab to remain visible. Browser playback permissions, supported codecs and device restrictions still apply.

@@ -1,4 +1,5 @@
-import { host } from "./link.js?v=tv7modes";
+import { setupNavigation } from "./navigation.js?v=tv8screen";
+import { host } from "./link.js?v=tv8screen";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -55,7 +56,18 @@ export function setupControls(state, play, setMode, setFavorite) {
   const root = document.documentElement;
   const inSession = () => document.fullscreenElement === root;
   const full = () => stage.classList.contains("expanded");
-  const nativePiP = () => document.pictureInPictureElement === video;
+  const nativePiP = () => document.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
+  function nativeMethod() {
+    if (document.pictureInPictureEnabled && video.requestPictureInPicture) return "standard";
+    try {
+      if (video.webkitSetPresentationMode && video.webkitSupportsPresentationMode?.("picture-in-picture")) return "webkit";
+    } catch {}
+    return null;
+  }
+  async function exitNative() {
+    if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+    else if (video.webkitPresentationMode === "picture-in-picture") video.webkitSetPresentationMode("inline");
+  }
   const miniPiP = () => stage.classList.contains("mini-player");
   const pipMode = () => nativePiP() ? "native" : miniPiP() ? "window" : "off";
   let pipBusy = false, pipGeneration = 0;
@@ -78,7 +90,10 @@ export function setupControls(state, play, setMode, setFavorite) {
     const previous = jumpTarget(state);
     button("pip").textContent = pipMode() === "off" ? "PiP" : "Exit PiP";
     button("pip").setAttribute("aria-pressed", String(pipMode() !== "off"));
-    button("popout").hidden = !miniPiP() || !document.pictureInPictureEnabled;
+    button("popout").hidden = !miniPiP() || !nativeMethod() || !video.videoWidth;
+    button("toggle").textContent = video.paused ? "Play" : "Pause";
+    $("moveMini").hidden = !miniPiP();
+    $("browse").hidden = full() || miniPiP();
     button("jump").title = previous ? "Return to #" + previous.number + " " + previous.name : "No previous channel yet";
     field.placeholder = channel ? "#" + channel.number : "CH #";
     link?.send({ name: channel?.name.slice(0, 160), number: channel?.number,
@@ -103,6 +118,11 @@ export function setupControls(state, play, setMode, setFavorite) {
       refresh();
     };
     video.onplaying = video.onpause = () => refresh();
+    video.addEventListener("loadedmetadata", () => refresh());
+    video.addEventListener("webkitpresentationmodechanged", () => {
+      if (nativePiP()) stage.classList.remove("expanded", "mini-player");
+      resize();
+    });
     video.addEventListener("enterpictureinpicture", () => {
       stage.classList.remove("expanded", "mini-player");
       resize();
@@ -118,7 +138,7 @@ export function setupControls(state, play, setMode, setFavorite) {
       // Native PiP belongs to the old video element; preserve a usable window
       // if changing provider requires replacing an audio-boosted element.
       stage.classList.add("mini-player");
-      document.exitPictureInPicture().catch(() => {});
+      exitNative().catch(() => {});
     }
     const fresh = video.cloneNode(false);
     fresh.removeAttribute("crossorigin");
@@ -179,7 +199,7 @@ export function setupControls(state, play, setMode, setFavorite) {
   function resetPiP() {
     pipGeneration++;
     stage.classList.remove("mini-player");
-    if (nativePiP()) document.exitPictureInPicture().catch(() => {});
+    if (nativePiP()) exitNative().catch(() => {});
     refresh();
   }
   function showMini() {
@@ -194,7 +214,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     const generation = ++pipGeneration;
     try {
       if (nativePiP()) {
-        await document.exitPictureInPicture();
+        await exitNative();
         notify("PiP off");
         return;
       }
@@ -207,11 +227,17 @@ export function setupControls(state, play, setMode, setFavorite) {
       if (!state.selectedChannel || !$("playlistProgress").hidden) return notify("Play a channel before using PiP");
       // Only a direct player click can reliably grant native PiP activation.
       // The phone can always open an in-page floating player instead.
-      if (!remote && document.pictureInPictureEnabled && video.requestPictureInPicture &&
+      const method = nativeMethod();
+      if (!remote && method &&
           video.readyState >= 1 && video.videoWidth > 0) {
         const current = video;
         try {
-          await current.requestPictureInPicture();
+          if (method === "standard") await current.requestPictureInPicture();
+          else {
+            current.webkitSetPresentationMode("picture-in-picture");
+            if (!nativePiP()) await new Promise(resolve => setTimeout(resolve, 400));
+          }
+          if (!nativePiP()) throw new Error("Native PiP did not open");
           if (generation !== pipGeneration || current !== video) {
             if (document.pictureInPictureElement === current) await document.exitPictureInPicture();
             return;
@@ -230,7 +256,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     if (pipMode() !== "off") {
       pipGeneration++;
       stage.classList.remove("mini-player");
-      if (nativePiP()) await document.exitPictureInPicture().catch(() => {});
+      if (nativePiP()) await exitNative().catch(() => {});
     }
     if (full()) {
       stage.classList.remove("expanded");
@@ -268,7 +294,7 @@ export function setupControls(state, play, setMode, setFavorite) {
       const out = $("pending");
       out.textContent = "CH " + digits;
       out.hidden = false;
-      for (const animation of out.getAnimations()) animation.currentTime = 0;
+      for (const animation of out.getAnimations?.() || []) animation.currentTime = 0;
       digitTimer = setTimeout(() => command("tune", Number(digits)), 4000);
     }
     refresh();
@@ -305,6 +331,8 @@ export function setupControls(state, play, setMode, setFavorite) {
       case "full": fullscreen(); break;
       case "pip": togglePiP(remote); break;
       case "popout": if (!remote) togglePiP(false, true); break;
+      case "play": if (video.paused) command("toggle"); break;
+      case "pause": video.pause(); break;
       case "toggle":
         if (!state.selectedChannel) return command("next");
         if (video.paused) video.play().catch(() => notify("Press play on the player"));
@@ -313,6 +341,11 @@ export function setupControls(state, play, setMode, setFavorite) {
     }
   }
   stage.querySelectorAll("[data-act]").forEach(b => b.onclick = () => command(b.dataset.act));
+  $("moveMini").onclick = () => {
+    const corners = ["br","bl","tl","tr"];
+    stage.dataset.corner = corners[(corners.indexOf(stage.dataset.corner || "br") + 1) % corners.length];
+  };
+  setupNavigation(stage, command, reveal);
   field.oninput = () => enter(field.value);
   $("tune").onsubmit = e => {
     e.preventDefault();
@@ -405,6 +438,10 @@ export function setupControls(state, play, setMode, setFavorite) {
       ? "Use Fullscreen on your phone to switch between video and the directory. Esc restores the browser."
       : "Browser fullscreen is off. You may need to click the player to hide the address bar.";
 
+    if (!dialog.showModal || !window.RTCPeerConnection || !crypto.randomUUID) {
+      notify("Phone pairing needs a browser with WebRTC and secure pairing support.");
+      return;
+    }
     dialog.showModal();
     dialog.onclose = () => { if (!link?.paired) link?.close(); };
     link = connect(false);

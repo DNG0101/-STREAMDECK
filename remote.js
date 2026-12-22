@@ -1,4 +1,4 @@
-import { join } from "./link.js?v=tv7modes";
+import { join } from "./link.js?v=tv8screen";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");

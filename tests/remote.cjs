@@ -53,6 +53,76 @@ await t.waitForFunction(()=>document.pictureInPictureElement === videoPlayer ||
 await click(t,'pip');
 await t.waitForFunction(()=>!document.pictureInPictureElement &&
   !document.querySelector('#stage').classList.contains('mini-player'));
+// Check the same playing element through TV navigation, rotations and PiP fallback.
+await t.waitForFunction(()=>videoPlayer.videoWidth>0);
+await t.click('#tvMode');
+await t.waitForSelector('html.tv');
+assert(await t.locator('[data-act=toggle]').evaluate(el=>el===document.activeElement));
+await t.keyboard.press('ArrowRight');
+assert(await t.locator('#browse').evaluate(el=>el===document.activeElement));
+await t.keyboard.press('Enter');
+await t.waitForSelector('.channel-item:focus');
+await t.keyboard.press('ArrowUp');
+await t.keyboard.press('Enter');
+await t.waitForSelector('#playerTitle:text("#2")');
+await t.waitForSelector('.channel-item.selected:focus');
+await t.click('#tvMode');
+await click(t,'next');
+await t.waitForFunction(()=>videoPlayer.videoWidth>0);
+console.log("TV focus, selection and retained focus passed");
+await t.evaluate(()=>{
+  Object.defineProperty(document,"pictureInPictureEnabled",{configurable:true,value:false});
+});
+await click(t,'pip');
+await t.waitForSelector('#stage.mini-player');
+await m.goto(url+"remote.html");
+const screens=[[320,568],[390,844],[667,375],[800,480],[1024,600],[1366,768],[1920,1080]];
+for (const [width,height] of screens) {
+  await t.setViewportSize({width,height});
+  await m.setViewportSize({width,height});
+  for (const p of [t,m]) {
+    const overflow=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    assert(overflow<=1, p.url()+" overflow at "+width+" by "+overflow);
+  }
+  await t.waitForFunction(()=> {
+    const r=document.querySelector("#stage").getBoundingClientRect();
+    return r.left>=0 && r.top>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1;
+  });
+  assert(await t.isVisible('#moveMini'));
+  await t.click('#moveMini');
+  assert(await t.isVisible('#stage.mini-player [data-act=pip]'));
+  console.log("Screen and floating player passed",width,height);
+}
+await m.setViewportSize({width:360,height:820});
+await t.setViewportSize({width:1280,height:820});
+await t.keyboard.press('Escape');
+await t.waitForSelector('#stage.mini-player',{state:'detached'});
+// Simulate WebKit's presentation API in Chrome, then a platform denial.
+await t.evaluate(()=>{
+  const v=document.querySelector("video");
+  v.webkitPresentationMode="inline";
+  v.webkitSupportsPresentationMode=()=>true;
+  v.webkitSetPresentationMode=mode=>{
+    v.webkitPresentationMode=mode;
+    v.dispatchEvent(new Event("webkitpresentationmodechanged"));
+  };
+});
+await click(t,'pip');
+await t.waitForFunction(()=>videoPlayer.webkitPresentationMode==="picture-in-picture");
+await click(t,'pip');
+await t.waitForFunction(()=>videoPlayer.webkitPresentationMode==="inline");
+await t.evaluate(()=>{videoPlayer.webkitSetPresentationMode=()=>{throw Error("Unavailable")};});
+await click(t,'pip');
+await t.waitForSelector('#stage.mini-player');
+await click(t,'pip');
+await t.evaluate(()=>{
+  delete document.pictureInPictureEnabled;
+  delete videoPlayer.webkitPresentationMode;
+  delete videoPlayer.webkitSupportsPresentationMode;
+  delete videoPlayer.webkitSetPresentationMode;
+});
+console.log("Simulated WebKit and refused PiP passed");
+
 console.log('local pass');
 await t.click('#pairPhone');
 await t.waitForSelector('#code img');
@@ -66,6 +136,7 @@ const qr=await t.evaluate(()=>{
  return jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height).data;
 });
 console.log('QR decoded');
+await m.goto("about:blank");
 await m.goto(qr);
 await m.waitForSelector('fieldset:enabled');
 // Mode is shared. Editing stars must never select a row.

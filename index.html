@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv7modes">
+    <link rel="stylesheet" href="controls.css?v=tv8screen">
   </head>
   <body>
     <div class="app-shell">
@@ -21,6 +21,7 @@
           </span>
         </a>
         <div class="topbar-actions">
+          <button id="tvMode" class="small-button" aria-pressed="false" title="TV mode · navigate with arrows and OK">TV</button>
           <button class="icon-button" id="themeToggle" type="button" title="Toggle theme" aria-label="Toggle theme">☼</button>
           <button class="icon-button" id="aboutButton" type="button" title="About this player" aria-label="About this player">i</button>
         </div>
@@ -31,7 +32,7 @@
           <div class="section-heading">
             <div>
               <p class="eyebrow">NETWORK LIBRARY</p>
-              <h1 id="playlistHeading">Open a playlist</h1>
+              <h1 id="playlistHeading"><button id="library" aria-expanded="true" aria-controls="playlistForm">Playlist ▴</button></h1>
             </div>
             <div class="connection-state" id="connectionState" data-state="idle">
               <span class="status-dot"></span><span id="connectionText">Ready</span>
@@ -79,6 +80,8 @@
               <button id="maximize" hidden>Tap for full screen</button>
               <output id="osd" hidden></output>
               <div id="deck" aria-label="Player controls">
+                <button data-act="toggle">Play</button>
+                <button id="browse">Channels</button>
                 <form id="tune">
                   <input aria-label="Channel number" title="Tunes automatically after four seconds" id="number" inputmode="numeric" maxlength="7" pattern="[0-9]+" placeholder="CH #" required>
                 </form>
@@ -94,6 +97,7 @@
                 <button data-act="boost" title="Add 25%, up to 200%. Resets on channel change.">Boost</button>
                 <button data-act="jump" title="Return to the last channel">↶ Jump</button>
                 <button data-act="pip" aria-pressed="false" title="Picture-in-picture">PiP</button>
+                <button id="moveMini" hidden title="Move the floating video to another corner">Move</button>
                 <button data-act="popout" hidden title="Open a native floating video window">Pop out</button>
                 <button data-act="full">⛶ Fullscreen</button>
                 <button data-act="mode" aria-pressed="false" title="Switch between all channels and favourites">Local mode</button>
@@ -139,6 +143,7 @@
                 <p class="eyebrow">CHANNEL DIRECTORY</p>
                 <h2 id="directoryHeading">All channels</h2>
               </div>
+              <button id="backPlayer" class="small-button">Player</button>
               <button class="icon-button" id="reloadButton" type="button" title="Reload current playlist" aria-label="Reload current playlist">↻</button>
             </div>
             <div class="search-box">
@@ -192,6 +197,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv7modes"></script>
+    <script type="module" src="app.js?v=tv8screen"></script>
   </body>
 </html>
