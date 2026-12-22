@@ -1,5 +1,5 @@
-import {signIn,resumeMember} from "./link.js?v=tv14groups";
-import {validName} from "./accounts.js?v=tv14groups";
+import {signIn,resumeMember} from "./link.js?v=tv15phones";
+import {validName} from "./accounts.js?v=tv15phones";
 
 const key="streamdeck:remote:group:v1";
 const id=s=>typeof s==="string" && /^[0-9a-f]{32}$/.test(s);
@@ -25,7 +25,7 @@ export function savedGroup(){
 // A single source supplies the guide and UI, even while several TVs reply.
 export function group({name,tag,members=[]},ui){
   const peers=new Map(),trusted=new Map(members.map(m=>[m.target,m]));
-  let primary,closed=false,sequence=0,saved=true,mic=false,queue=[],password="",checking=0;
+  let primary,closed=false,saved=true,mic=false,queue=[],password="",checking=0;
   function persist(){
     try{
       if(trusted.size)localStorage.setItem(key,JSON.stringify({name,tag,members:[...trusted.values()]}));
@@ -129,12 +129,11 @@ export function group({name,tag,members=[]},ui){
         full:state.full?"fullOff":"fullOn",pip:state.pip==="off"?"pipOn":"pipOff"}[data.action];
       if(value)data={action:"groupState",value};
     }
-    const seq=++sequence;
     if((data.action==="tune"&&data.version!==state?.version)||
        (data.action==="favorite"&&data.playlistVersion!==state?.playlistVersion))return;
     for(const p of peers.values()){
       if(!p.online||!p.link.connected)continue;
-      const packet={...data,sequence:seq};
+      const packet={...data};
       if(data.action==="tune"||data.action==="favorite"){
         if(!p.state)continue;
         if(data.action==="tune")packet.version=p.state.version;

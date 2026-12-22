@@ -1,8 +1,8 @@
 import {voicePanel} from "./voice.js?v=tv11speech";
-import {presence} from "./presence.js?v=tv14groups";
-import {directory,group,savedGroup} from "./group.js?v=tv14groups";
-import {groupTag} from "./accounts.js?v=tv14groups";
-import { join } from "./link.js?v=tv14groups";
+import {presence} from "./presence.js?v=tv15phones";
+import {directory,group,savedGroup} from "./group.js?v=tv15phones";
+import {groupTag} from "./accounts.js?v=tv15phones";
+import { join } from "./link.js?v=tv15phones";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -274,9 +274,10 @@ const callbacks={
     $("status").textContent = saved ? "CONNECTED" : "CONNECTED · THIS TAB ONLY";
   },
   receive(state) {
-    if (state.type==="voiceOff") return voice.stop("Player microphone selected");
+    if (state.type==="voiceOff") return voice.stop("Another microphone selected");
     if (state.wakeName) voice.pairedName(state.wakeName);
     if (state.type === "channels") return showPage(state);
+    $("phoneCode").textContent=state.remoteId?"Phone "+state.remoteId:"";
     current = state.number;
     const changed = syncMode(state);
     if (guide.open) {
@@ -303,6 +304,7 @@ const callbacks={
     attempt++;
     stopScan();
     $("groupInfo").hidden=true;
+    $("phoneCode").textContent="";
     voice.disconnect();
     guide.close();
     awake.checked = false;

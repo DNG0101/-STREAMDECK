@@ -1,8 +1,8 @@
-import {account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv14groups";
+import {account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv15phones";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
-import { host } from "./link.js?v=tv14groups";
+import { host } from "./link.js?v=tv15phones";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -330,11 +330,43 @@ export function setupControls(state, play, setMode, setFavorite) {
     resize();
   });
   for (const e of ["pointermove", "pointerdown", "focusin", "focusout"]) stage.addEventListener(e, reveal);
-  // One timer on the player keeps phone, keyboard and input edits in sync.
+  const entries=new Map();
+  function showPending(){
+    const out=$("pending");
+    const value=[...entries.values()].at(-1)?.digits||digits;
+    out.hidden=!value;
+    out.textContent=value?"CH "+value:"";
+    for(const animation of out.getAnimations?.()||[])animation.currentTime=0;
+  }
+  function clearPhone(device){
+    const entry=entries.get(device);
+    if(!entry)return;
+    clearTimeout(entry.timer);
+    entries.delete(device);
+    showPending();
+  }
+  function phoneEntry(device,data){
+    let value=entries.get(device)?.digits||"";
+    if(data.action==="digit"){
+      if(!Number.isInteger(data.number)||data.number<0||data.number>9)return;
+      value=(value+data.number).slice(0,7);
+    }else value=data.action==="erase"?value.slice(0,-1):"";
+    clearPhone(device);
+    if(value){
+      const timer=setTimeout(()=>{
+        clearPhone(device);
+        command("tune",Number(value),true);
+        refresh();
+      },4000);
+      entries.set(device,{digits:value,timer});
+    }
+    showPending();
+    refresh();
+  }
   function cancelEntry() {
     clearTimeout(digitTimer);
     digits = field.value = "";
-    $("pending").hidden = true;
+    showPending();
   }
   function enter(value) {
     cancelEntry();
@@ -377,8 +409,8 @@ export function setupControls(state, play, setMode, setFavorite) {
       case "down": case "up": volume(level + (action === "up" ? 5 : -5)); break;
       case "boost": volume(Math.max(100, level) + 25); break;
       case "mute": mute(!video.muted); break;
-      case "full": fullscreen(); break;
-      case "pip": togglePiP(remote); break;
+      case "full": return fullscreen();
+      case "pip": return togglePiP(remote);
       case "popout": if (!remote) togglePiP(false, true); break;
       case "play": if (video.paused) command("toggle"); break;
       case "pause": video.pause(); break;
@@ -498,44 +530,76 @@ export function setupControls(state, play, setMode, setFavorite) {
     wake:()=>{},
     perform:spoken
   });
-  function releasePhone() {
-
-    phoneVoice=false;
+  function releasePhone(device) {
+    if(!device||phoneVoice===device)phoneVoice=false;
   }
   const dialog = $("pairing");
+  function roster(rows,onlineLimit,savedLimit){
+    const count=rows.filter(row=>row.online).length;
+    pair.textContent=rows.length>1?"Phones · "+count:rows.length?count?"Forget phone":"Forget phone · waiting":pairLabel;
+    pair.title=rows.length>1?"Manage connected phones":"";
+    $("remoteCount").textContent=count+" of "+onlineLimit+" connected · "+rows.length+" of "+savedLimit+" saved";
+    $("forgetAll").hidden=!rows.length;
+    $("forgetAll").textContent="Forget all phones";
+    $("addPhone").disabled=count>=onlineLimit||rows.length>=savedLimit;
+    $("deviceList").replaceChildren(...rows.map(row=>{
+      const item=document.createElement("div"),name=document.createElement("strong");
+      item.dataset.phone=row.device.slice(0,6);
+      name.textContent=row.label+" · "+(row.blocked?"Paused":row.online?"Connected":"Offline");
+      name.title="Phone "+item.dataset.phone;
+      item.append(name);
+      const action=(text,fn)=>{
+        const b=document.createElement("button");
+        b.className="button button-quiet";
+        b.textContent=text;
+        b.onclick=fn;
+        item.append(b);
+        return b;
+      };
+      action("Rename",()=>{
+        const input=document.createElement("input");
+        input.value=row.label;
+        input.maxLength=32;
+        input.setAttribute("aria-label","Phone name");
+        item.replaceChildren(input);
+        action("Save",()=>link.edit(row.device,{label:input.value}));
+        action("Cancel",()=>link.edit(row.device,{}));
+        input.select();
+      });
+      action(row.blocked?"Resume":"Disconnect",()=>link.edit(row.device,{blocked:!row.blocked}));
+      const revoke=action("Forget",()=>{
+        if(revoke.textContent==="Confirm")link.remove(row.device);
+        else revoke.textContent="Confirm";
+      });
+      return item;
+    }));
+  }
   function connect(restore) {
     return host({
+      roster,error:notify,
+      digits:device=>entries.get(device)?.digits||"",
+      offline(device){clearPhone(device);releasePhone(device);},
       listing(message){$("listingState").textContent=message;},
-      available(message){
-        releasePhone();
-        cancelEntry();
-        pair.textContent=pairLabel;
-        pair.title="";
-        notify(message);
-      },
-      ready(saved) {
-        if (dialog.open) dialog.close();
-        pair.textContent = "Forget phone";
-        pair.title = "Remove this saved pairing";
+      available:notify,
+      ready(saved,qr) {
+        if(qr&&dialog.open)dialog.close();
         notify(saved ? "Phone connected" : "Phone connected for this tab only");
       },
-      waiting(message) {
-        releasePhone();
-        pair.textContent = "Forget phone · waiting";
-        pair.title = message;
-        cancelEntry();
-      },
-      receive(data) {
+      waiting(message) {pair.title=message;},
+      receive(data,device) {
+        if(["digit","erase","clear"].includes(data.action))return phoneEntry(device,data);
+        if(["next","prev","tune","jump","voice"].includes(data.action))clearPhone(device);
         if(data.action==="groupState"){
           if(["play","pause","muteOn","muteOff","fullOn","fullOff","pipOn","pipOff"].includes(data.value))
-            spoken({action:data.value},true);
+            return spoken({action:data.value},true);
           return;
         }
         if (data.action==="voiceOwner") {
           if (data.active===true) {
             voice.stop("Phone microphone selected");
-            phoneVoice=true;
-          } else releasePhone();
+            if(phoneVoice&&phoneVoice!==device)link.send({type:"voiceOff"},phoneVoice);
+            phoneVoice=device;
+          } else releasePhone(device);
           return;
         }
         if (data.action==="voiceWake") {
@@ -543,7 +607,7 @@ export function setupControls(state, play, setMode, setFavorite) {
           return;
         }
         if (data.action==="voice") {
-          if (phoneVoice && !voice.active) spoken(data.intent,true);
+          if (phoneVoice===device && !voice.active) return spoken(data.intent,true);
           return;
         }
         if (data.action === "setMode") {
@@ -557,12 +621,12 @@ export function setupControls(state, play, setMode, setFavorite) {
           return setFavorite(channel, data.enabled);
         }
         if (data.action === "channels") {
-          if (Number.isSafeInteger(data.requestId)) link.send(channelPage(state, data));
+          if (Number.isSafeInteger(data.requestId)) link.send(channelPage(state, data),device);
           return;
         }
         if (data.action === "tune" && data.version !== undefined && data.version !== state.directoryVersion)
           return notify("Channel list changed. Choose again.");
-        command(data.action, data.number, true);
+        return command(data.action, data.number, true);
       },
       ended(reason) {
         releasePhone();
@@ -580,7 +644,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     }, restore);
   }
   link = connect(true);
-  if (link?.paired) pair.textContent = "Forget phone · waiting";
+  if(!link)roster([],10,25);
   const settings=$("accountDialog"),save=$("saveAccount"),remove=$("removeAccount");
   $("remoteAddress").textContent=$("remoteAddress").href;
   function renderSettings(){
@@ -595,7 +659,7 @@ export function setupControls(state, play, setMode, setFavorite) {
   $("playerSettings").onclick=()=>{
     renderSettings();
     settings.showModal();
-    if(!account())$("playerId").focus();
+    if(!account()&&!link?.paired)$("playerId").focus();
   };
   $("closeAccount").onclick=()=>settings.close();
   settings.onclose=()=>$("accountForm").reset();
@@ -634,8 +698,17 @@ export function setupControls(state, play, setMode, setFavorite) {
     if(link?.named && account()?.target!==link.target)link.close("Remote settings changed in another tab",false,true);
     renderSettings();
   });
-  pair.onclick = async () => {
-    if (link?.paired) return link.close();
+  $("forgetAll").onclick=()=>{
+    if($("forgetAll").textContent==="Confirm forget all")link?.close();
+    else $("forgetAll").textContent="Confirm forget all";
+  };
+  $("addPhone").onclick=()=>{settings.close();pairPhone();};
+  pair.onclick=()=>{
+    if(link?.size>1)return $("playerSettings").click();
+    if(link?.paired)return link.close();
+    return pairPhone();
+  };
+  async function pairPhone(){
     audioReady();
     if (!inSession() && document.fullscreenEnabled) {
       try {
@@ -652,8 +725,8 @@ export function setupControls(state, play, setMode, setFavorite) {
       return;
     }
     dialog.showModal();
-    dialog.onclose = () => { if (!link?.paired&&!link?.named) link?.close(); };
-    if(link?.named)link.qr().catch(()=>{ $("pairStatus").textContent="Unable to show pairing code"; });
+    dialog.onclose = () => { link?.cancelQR(); if (!link?.paired&&!link?.named) link?.close(); };
+    if(link)link.qr().catch(()=>{ $("pairStatus").textContent="Unable to show pairing code"; });
     else link = connect(false);
   };
   function audioReady() {

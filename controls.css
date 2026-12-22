@@ -276,3 +276,10 @@ button, .channel-item { touch-action:manipulation }
 #groupCount { font-size:.88rem; }
 #groupInfo #findMore { grid-column:2; grid-row:1/3; min-height:44px; padding:.4rem .7rem; }
 #activeId { overflow-wrap:anywhere; }
+#phones { margin:12px 0; padding:0 0 12px; border-bottom:1px solid #ffffff26 }
+#deviceList>div { display:flex; gap:6px; flex-wrap:wrap; padding:10px 0; border-top:1px solid #ffffff20 }
+#deviceList strong,#deviceList input { width:100%; overflow-wrap:anywhere; font-size:14px }
+#phones .button { min-height:40px; padding:6px 10px; margin:2px 0; font-size:13px }
+#forgetAll { color:#ffa28a }
+#phoneCode { display:block; font-size:12px; margin-top:6px; color:#bcc8d2 }
+#phoneCode:empty {display:none}

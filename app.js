@@ -1,6 +1,6 @@
-import {watchTracks} from "./channel-audio.js?v=tv14groups";
+import {watchTracks} from "./channel-audio.js?v=tv15phones";
 import { favoriteStore } from "./favorites.js?v=tv11speech";
-import { setupControls, rememberChannel } from "./controls.js?v=tv14groups";
+import { setupControls, rememberChannel } from "./controls.js?v=tv15phones";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
