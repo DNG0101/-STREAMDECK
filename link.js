@@ -234,7 +234,7 @@ function session(role, credentials, callbacks, restored) {
 async function showCode({ target, secret }) {
   const { default: qrcode } = await import("./vendor/qrcode-1.4.4.min.js");
   if (!$("pairing").open) return;
-  const url = new URL("./remote.html?v=tv9voice", location.href);
+  const url = new URL("./remote.html?v=tv10speech", location.href);
   url.hash = target + "." + secret;
   const qr = qrcode(0, "M");
   qr.addData(url.href);

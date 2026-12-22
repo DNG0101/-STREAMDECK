@@ -1,7 +1,7 @@
-import {voicePanel} from "./voice.js?v=tv9voice";
-import {normalize} from "./voice-commands.js";
-import { setupNavigation } from "./navigation.js?v=tv9voice";
-import { host } from "./link.js?v=tv9voice";
+import {voicePanel} from "./voice.js?v=tv10speech";
+import {normalize} from "./voice-commands.js?v=tv10speech";
+import { setupNavigation } from "./navigation.js?v=tv10speech";
+import { host } from "./link.js?v=tv10speech";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);

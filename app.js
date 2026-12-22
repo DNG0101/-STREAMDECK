@@ -1,5 +1,5 @@
-import { favoriteStore } from "./favorites.js?v=tv9voice";
-import { setupControls, rememberChannel } from "./controls.js?v=tv9voice";
+import { favoriteStore } from "./favorites.js?v=tv10speech";
+import { setupControls, rememberChannel } from "./controls.js?v=tv10speech";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 

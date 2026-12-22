@@ -220,3 +220,32 @@ test("split digits settle as one tune and a new wake cancels an old tune",async(
   assert.deepEqual(out,[{action:"tune",number:32}]);
   v.clear();
 });
+
+import {resolveSpeech,grammar,canonicalWake} from "../voice-commands.js";
+test("wake alias, greeting and multiword names",()=>{
+  const options={name:"raju",alias:"raj oo"};
+  assert.equal(canonicalWake("Hey Raj Oo, next channel",options),"raju next channel");
+  assert.equal(canonicalWake("Hey Max mute",{name:"hey max"}),"hey max mute");
+  assert.equal(canonicalWake("Raj book",options),"raj book");
+  assert(grammar("raju").includes("un mute"));
+});
+test("Vosk uses the command vocabulary for weak speech and preserves channel names",()=>{
+  const options={name:"raju"};
+  for(const [free,focused,expected] of [
+    ["raju play mode","raju pip mode","pipOn"],["raju new","raju mute","muteOn"],
+    ["raju and new","raju un mute","muteOff"],["raju a local node","raju local mode","local"],
+    ["raju feel screen","raju full screen","fullOn"],["raju open news","raju next","find"]
+  ]) assert.equal(parseIntent(resolveSpeech(options,free,focused).slice(5)).action,expected);
+  assert.equal(parseIntent("play mode"),null);
+  assert.equal(resolveSpeech(options,"","raju channel number thirty to"),"raju channel number thirty two");
+});
+test("negated, conflicting or ambiguous speech cannot tune or reverse mute",()=>{
+  const resolve=(a,b)=>resolveSpeech({name:"alexa"},a,b);
+  assert.equal(resolve("alexa do not mute","alexa mute"),"cancel");
+  assert.equal(resolve("alexa next channel","alexa previous channel"),"cancel");
+  assert.equal(resolve("alexa channel 22","alexa channel twenty"),"cancel");
+  assert.equal(resolve("alexa and new","alexa mute"),"cancel");
+  assert.equal(resolve("alex next channel","alexa next channel"),"cancel");
+  assert.equal(resolve("next channel","alexa next channel"),"next channel");
+  assert.equal(resolveSpeech({name:"alexa"},"","alexa mute",.2),"");
+});

@@ -1,3 +1,4 @@
+import {grammar,resolveSpeech,canonicalWake} from "./voice-commands.js?v=tv10speech";
 import {browserRecognizer,startBrowserSpeech} from "./voice-native.js";
 
 // Reuse the existing GitHub Pages deployment and models on the same origin.
@@ -39,29 +40,81 @@ async function offline(run, name, opts, hooks) {
   }
   const [{captureInput,pcm16k}]=await Promise.all([import("/Assistance/engine.js"),loadVosk()]);
   signal.throwIfAborted();
-  const file=opts.lang==="en-IN"?"india":"english";
-  const model=run.model=new window.Vosk.Model(new URL("/Assistance/"+file+".tar.gz",location.href).href,-1);
-  model.worker.onerror=()=>hooks.fail("Vosk worker failed");
-  model.on("error",()=>hooks.fail("Vosk load failed"));
-  model.on("load",event=>{
-    if (signal.aborted) return;
-    if (!event.result) return hooks.fail("Vosk model unavailable");
-    try {
-      const rec=new model.KaldiRecognizer(16000);
-      rec.setWords(true);
-      rec.on("result",e=>{if (e.result.text) hooks.hear(e.result.text,true);});
-      let previous="";
-      rec.on("partialresult",e=>{
-        const s=e.result.partial;
-        if (s && s!==previous) hooks.hear(s,false);
-        previous=s;
-      });
-      const node=captureInput(run);
-      node.onprocessorerror=()=>hooks.fail("audio-capture");
-      node.port.onmessage=({data})=>{if(!signal.aborted) rec.acceptWaveformFloat(pcm16k(data),16000);};
-      hooks.ready();
-    } catch { hooks.fail("Vosk startup failed"); }
+  const load=file=>new Promise((resolve,reject)=>{
+    const model=new window.Vosk.Model(new URL("/Assistance/"+file+".tar.gz",location.href).href,-1);
+    (run.models ||= []).push(model);
+    let loaded=false;
+    const fail=()=>{
+      if (signal.aborted) return;
+      model.worker.terminate();
+      if (loaded) hooks.fail("Vosk worker failed");
+      else reject(Error("Model unavailable"));
+    };
+    model.worker.onerror=fail;
+    model.on("error",fail);
+    model.on("load",event=>{
+      if (!event.result) return fail();
+      loaded=true;
+      resolve(model);
+    });
   });
+  // The English command vocabulary also covers names that the India
+  // model routinely drops. Keep the selected accent for free speech.
+  const english=load("english");
+  const [primary,commands]=await Promise.all([
+    opts.lang==="en-IN"?load("india").catch(()=>english):english,english
+  ]);
+  signal.throwIfAborted();
+  const general=new primary.KaldiRecognizer(16000);
+  const focused=new commands.KaldiRecognizer(16000,JSON.stringify(grammar(opts.name,opts.alias)));
+  const frames=[0,0],pending=[[],[]];
+  let previous="",sent=0,lastEnd=-1;
+  // Both workers receive identical 100 ms packets. Match utterances by
+  // audio time, even if one worker is faster or splits a phrase.
+  function drain(){
+    const processed=Math.min(...frames);
+    while(pending[0].length || pending[1].length){
+      const first=Math.min(...pending.map(q=>q[0]?.frame??Infinity));
+      const pair=pending.map(q=>q[0]?.frame<=first+6?q[0]:null);
+      if ((!pair[0] || !pair[1]) && processed<first+6) return;
+      pair.forEach((v,i)=>{if(v) pending[i].shift();});
+      const end=Math.max(...pair.map(v=>v?.end??-1));
+      if(end>=0 && end<=lastEnd+.12) continue;
+      lastEnd=Math.max(lastEnd,end);
+      previous="";
+      const text=resolveSpeech(opts,pair[0]?.text,pair[1]?.text,pair[1]?.confidence);
+      if (text) hooks.hear(text,true);
+    }
+  }
+  [general,focused].forEach((rec,i)=>{
+    rec.setWords(true);
+    rec.on("result",({result})=>{
+      if(signal.aborted)return;
+      frames[i]++;
+      if(result.text) pending[i].push({frame:frames[i],text:result.text,end:result.result?.at(-1)?.end,confidence:result.result?.[0]?.conf});
+      drain();
+    });
+    rec.on("partialresult",({result})=>{
+      if(signal.aborted)return;
+      frames[i]++;
+      drain();
+      if(i===1 && result.partial && result.partial!==previous && !result.partial.includes("[unk]")){
+        previous=result.partial;
+        hooks.hear(result.partial,false);
+      }
+    });
+  });
+  const node=captureInput(run);
+  node.onprocessorerror=()=>hooks.fail("audio-capture");
+  node.port.onmessage=({data})=>{
+    if(signal.aborted)return;
+    if(++sent-Math.min(...frames)>45) return hooks.fail("Decoder too slow");
+    const pcm=pcm16k(data);
+    focused.acceptWaveformFloat(pcm,16000);
+    general.acceptWaveformFloat(pcm,16000);
+  };
+  hooks.ready();
+
 }
 
 export function listen(opts, callbacks) {
@@ -75,7 +128,7 @@ export function listen(opts, callbacks) {
     run.abort.abort();
     run.stop?.();
     run.capture?.port.close();
-    run.model?.worker?.terminate();
+    run.models?.forEach(model=>model.worker.terminate());
     run.stream?.getTracks().forEach(track=>track.stop());
     run.ctx?.close().catch(()=>{});
   }
@@ -88,7 +141,7 @@ export function listen(opts, callbacks) {
     const hooks={
       ready:()=>{if(active()){clearTimeout(run.timer); callbacks.ready(name);}},
       progress:msg=>{if(active()) callbacks.progress(msg);},
-      hear:(...args)=>{if(active()) callbacks.hear(...args);},
+      hear:(...args)=>{if(active()) callbacks.hear(canonicalWake(args[0],opts),...args.slice(1));},
       fail:reason=>{
         if (!active()) return;
         dispose();
@@ -111,7 +164,7 @@ export function listen(opts, callbacks) {
         }
         if (!active()) return;
         run.stop=startBrowserSpeech({Ctor,lang:opts.lang,local,
-          hints:[opts.name,"channel number","next channel","previous channel","volume up","volume down","full screen","favourite mode"],
+          hints:[opts.name,opts.alias||opts.name,"channel number","next channel","previous channel","volume up","volume down","full screen","favourite mode"],
           onText:hooks.hear,onFailure:hooks.fail,
           onState:s=>{if(s==="listening") hooks.ready();else if(s==="reconnecting") hooks.progress("Restarting microphone…");}
         });

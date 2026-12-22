@@ -54,7 +54,9 @@ const phrases = {
 };
 const lookup = new Map(Object.entries(phrases).flatMap(([action,values])=>values.split("|").map(s=>[s,action])));
 export function parseIntent(input) {
-  let s = normalize(input).replace(/\bfavourite/g,"favorite").replace(/\bp i p\b/g,"pip")
+  let s = normalize(input).replace(/^un mute\b/,"unmute")
+    .replace(/^sound off$/,"mute").replace(/^sound on$/,"unmute")
+    .replace(/^exit pip mode$/,"exit pip").replace(/^exit p i p mode$/,"exit pip").replace(/\bfavourite/g,"favorite").replace(/\bp i p\b/g,"pip")
     .replace(/\bt v\b/g,"tv").replace(/\bper ?cent$/,"").trim()
     .replace(/^(?:please |kindly )/,"").replace(/ please$/,"");
   s=s.replace(/^(?:switch to|enter) (local|favorites?) mode$/,"$1 mode")
@@ -85,6 +87,7 @@ export function parseIntent(input) {
     const number = m[2] ? spokenNumber(m[2]) : undefined;
     if (number !== null) return {action:m[1]==="add"?"save":"remove",number};
   }
+  if (/^(?:play|open) (?:mode|screen|picture|sound|number|up|down)$/.test(s)) return null;
   m = /^(search(?: for)?|open|play) (.+)$/.exec(s);
   if (m && m[2].length <= 80 && !/^(channel|volume|boost|full|pip)\b/.test(m[2]))
     return {action:m[1].startsWith("search")?"search":"find",query:m[2]};
@@ -134,7 +137,10 @@ export class VoiceSession {
   hear(raw,final=true,confidence,alternatives=[]) {
     const now=this.clock();
     if (this.until && now>this.until) this.close();
-    if (confidence>0 && confidence<0.5) return;
+    if (confidence>0 && confidence<0.5) {
+      if (final && this.until) this.close("Unclear speech. Please repeat.");
+      return;
+    }
     const words=normalize(raw).split(" ");
     const alias = s=>s.replace(/(.)\1+/g,"$1").replace(/jo$/,"ju");
     const names=this.name.split(" ");
@@ -165,6 +171,7 @@ export class VoiceSession {
     const s=(this.pending+" "+part).trim();
     const intent=parseIntent(s);
     if (!final) {
+      if (this.pending && intent) clearTimeout(this.settle);
       if (intent || partial(s)) {
         this.until=Math.min(this.started+8000, Math.max(this.until,now+1200));
         this.arm();
@@ -188,4 +195,60 @@ export class VoiceSession {
     this.until=Math.min(this.started+8000,Math.max(this.until,now+1200));
     this.arm();
   }
+}
+
+// The open recognizer retains arbitrary channel names. The second pass uses
+// words from the controls, including separate syllables for out-of-vocabulary words.
+export function grammar(name,alias="") {
+  const commands=[...lookup.keys()].map(s=>s.replace("fullscreen","full screen").replace("unmute","un mute"));
+  return [...new Set([name,alias,"hey "+name,"[unk]","no","not","do not","cancel",
+    "un mute","and mute","on mute","an mute",name+" un mute",name+" mute","p i p mode",
+    ...commands,...units,...tens.slice(2),"channel number","channel number two","hundred","thousand",
+    "and","set volume to","volume up","volume down","increase volume","decrease volume",
+    "add to favorites","remove from favorites"].filter(Boolean))];
+}
+
+export function canonicalWake(raw,{name,alias}) {
+  let text=normalize(raw);
+  if (!name) return text;
+  if(text!==name && !text.startsWith(name+" ") && text!==alias && !(alias && text.startsWith(alias+" ")))
+    text=text.replace(/^(?:hello|hey|ok|okay) /,"");
+  if(alias && (text===alias || text.startsWith(alias+" "))) return name+text.slice(alias.length);
+  return text;
+}
+
+// Resolve overlapping results once. Never infer an action solely from an
+// interim hypothesis, or silently choose between contradictory commands.
+export function resolveSpeech(opts,open="",focused="",confidence=1) {
+  const prefix=opts.name+" ";
+  const split=raw=>{
+    const text=canonicalWake(raw,opts);
+    const woke=text===opts.name || text.startsWith(prefix);
+    const body=woke?text.slice(prefix.length):text;
+    return {text,woke,body,intent:parseIntent(body)};
+  };
+  const a=split(open);
+  if (/\b(no|not|dont|never|cancel|instead|except)\b/.test(normalize(open+" "+focused))) return "cancel";
+  if (!focused || focused.includes("[unk]") || confidence<.55) return a.text;
+  const adjusted=normalize(focused)
+    .replace(/\b(channel(?: number)?|volume|boost) (.+ )?to$/,"$1 $2two")
+    .replace(/\b(?:an|and|on) mute$/,"unmute");
+  const b=split(adjusted);
+  if (!b.woke && a.woke) return a.text;
+  if (a.woke===b.woke && a.intent && b.intent &&
+      !["find","search"].includes(a.intent.action) && JSON.stringify(a.intent)!==JSON.stringify(b.intent)) return "cancel";
+  if (b.woke && !a.woke && a.intent) return a.text;
+  if (a.woke && /^(?:open|search|play) .+/.test(a.body) && a.intent &&
+      ["search","find"].includes(a.intent.action)) return a.text;
+
+  // Reject a different clearly heard speaker name before a valid command.
+  if (!a.woke && b.woke && b.body && a.text.endsWith(" "+b.body) &&
+      a.text.split(" ").length===b.body.split(" ").length+1 &&
+      (!a.text.startsWith(opts.name.slice(0,3)) || opts.name.startsWith(a.text.split(" ")[0]))) return "cancel";
+  if (b.intent && (!a.intent || b.woke)) {
+    if (b.intent.action==="muteOn" && /\b(un|an|and|on) (new|mute)$/.test(a.body))
+      return "cancel";
+    return b.text;
+  }
+  return a.text || b.text;
 }

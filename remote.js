@@ -1,5 +1,5 @@
-import {voicePanel} from "./voice.js?v=tv9voice";
-import { join } from "./link.js?v=tv9voice";
+import {voicePanel} from "./voice.js?v=tv10speech";
+import { join } from "./link.js?v=tv10speech";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");

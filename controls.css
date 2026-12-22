@@ -245,3 +245,8 @@ button, .channel-item { touch-action:manipulation }
 .voice-dialog label { display:block; font-size:14px; margin-bottom:10px }
 .voice-dialog input,.voice-dialog select { display:block; width:100%; margin-top:4px; font-size:16px; padding:10px; min-height:44px }
 @media(max-width:540px) { #deck .voice-buttons { flex:1 0 100% } }
+.voice-trial { display:flex; align-items:center; gap:12px; margin:12px 0; padding:12px 0; border-block:1px solid var(--border) }
+.voice-trial button { flex-shrink:0 }
+.voice-trial output { font-size:14px; overflow-wrap:anywhere }
+.voice-trial button[aria-pressed=true] { color:var(--accent-bright) }
+#stage:has(#osd:not([hidden]),#pending:not([hidden])) #voiceStatus { top:auto; bottom:12% }
