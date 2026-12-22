@@ -181,3 +181,42 @@ test("mode navigation ignores search and cannot jump outside favourites", () => 
   state.favoriteChannels=[];
   assert.equal(adjacent(modeChannels(state),channels[0],1),undefined);
 });
+
+import {parseIntent,VoiceSession,spokenNumber} from "../voice-commands.js";
+test("TV speech phrases and numbers",()=>{
+  for(const [text,action] of Object.entries({
+    "before channel":"prev","next channel and previous channel":"next","jump back":"jump",
+    "exit full screen":"fullOff","full screen":"fullOn","pip mode":"pipOn","exit P I P":"pipOff",
+    "switch to favourite mode":"favourites","local mode":"local","volume increase":"raise",
+    "decrease the volume":"lower","remove boost":"unboost","boost":"boost","pause":"pause",
+    "unmute":"muteOff","show channels":"list","stop listening":"stop"
+  })) assert.equal(parseIntent(text)?.action,action,text);
+  assert.deepEqual(parseIntent("channel no. three two"),{action:"tune",number:32});
+  assert.deepEqual(parseIntent("channel one hundred and five then next"),{action:"tune",number:105});
+  assert.deepEqual(parseIntent("add channel thirty two to favourites"),{action:"save",number:32});
+  assert.deepEqual(parseIntent("set volume to sixty percent"),{action:"setVolume",number:60});
+  assert.deepEqual(parseIntent("boost 150%"),{action:"setBoost",number:150});
+  assert.equal(spokenNumber("one thousand two hundred and eight"),1208);
+  for (const phrase of ["do not mute","channel 4 news","don't increase volume","noise"]) assert.equal(parseIntent(phrase),null);
+});
+test("one verified wake per action, extension, cancellation and timeout",()=>{
+  let now=100;
+  const out=[], v=new VoiceSession("Raju",i=>out.push(i.action),()=>{},()=>now);
+  v.hear("next channel");v.hear("Raju next channel",false);v.hear("next channel");
+  v.hear("raju");now+=4100;v.hear("mute");
+  v.hear("Raju mute",true,.2);
+  v.hear("Raju mute",true,.9,[{}, {text:"raju unmute",confidence:.8}]);
+  assert.deepEqual(out,[]);
+  v.hear("Raju");now+=3800;v.hear("volume",false);now+=800;v.hear("volume up");v.hear("volume down");
+  v.hear("raju channel");v.hear("Raju");v.hear("mute");v.hear("Raju mute");
+  v.hear("raju");v.hear("cancel");v.hear("next");
+  assert.deepEqual(out,["raise","muteOn"]);
+  v.clear();
+});
+test("split digits settle as one tune and a new wake cancels an old tune",async()=>{
+  const out=[], v=new VoiceSession("Hey Max",i=>out.push(i),()=>{});
+  v.hear("hey max channel 4");v.hear("hey max channel three");v.hear("two");
+  await new Promise(resolve=>setTimeout(resolve,720));
+  assert.deepEqual(out,[{action:"tune",number:32}]);
+  v.clear();
+});

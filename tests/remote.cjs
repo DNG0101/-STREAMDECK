@@ -28,6 +28,23 @@ await m.addInitScript(() => {
   };
 });
 await t.route('**/index.m3u',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},body:'#EXTM3U\n'+[1,2,3].map(i=>'#EXTINF:-1,TV '+i+'\n'+url+'demo.webm?'+i).join('\n')}));
+for (const device of [t,m]) await device.addInitScript(()=>{
+  window.SpeechRecognition=class {
+    processLocally=false;
+    start(){
+      window.rec=this;
+      const results=[];
+      window.say=text=>{
+        const item=[{transcript:text,confidence:.95}];
+        item.isFinal=true;
+        results.push(item);
+        this.onresult?.({resultIndex:results.length-1,results});
+      };
+      this.onstart?.();
+    }
+    abort(){this.aborted=true;}
+  };
+});
 await t.goto(url);
 await t.waitForSelector('.channel-item');
 await t.keyboard.press('2'); await t.keyboard.press('Enter');
@@ -275,6 +292,36 @@ await t.waitForSelector('#playerTitle:text("#3")');
 await click(m,'prev');
 await t.waitForSelector('#playerTitle:text("#2")');
 console.log("Channel recovery and phone reload passed");
+await t.click("#talk");
+await t.fill("#wakeName","Raju");
+await t.click("#voiceForm .button-primary");
+await t.waitForFunction(()=>window.rec?.processLocally);
+await t.evaluate(()=>say("next channel"));
+assert.match(await t.innerText("#playerTitle"),/#2/);
+await t.evaluate(()=>{say("raju");say("next channel");say("previous channel");});
+await t.waitForSelector('#playerTitle:text("#3")');
+await t.click("#talk");
+assert(await t.evaluate(()=>rec.aborted));
+await t.click("#talk");
+await t.waitForFunction(()=>!rec.aborted);
+await m.click("#talk");
+assert.equal(await m.inputValue("#wakeName"),"raju");
+await m.click("#voiceForm .button-primary");
+await t.waitForFunction(()=>rec.aborted);
+await m.evaluate(()=>say("Raju channel number two"));
+await t.waitForSelector('#playerTitle:text("#2")');
+await m.evaluate(()=>say("Raju mute"));
+await t.waitForFunction(()=>document.querySelector("video").muted);
+await m.evaluate(()=>say("Raju unmute"));
+await t.waitForFunction(()=>!document.querySelector("video").muted);
+await m.evaluate(()=>say("Raju stop listening"));
+assert(await m.evaluate(()=>rec.aborted));
+await m.reload();
+await m.waitForSelector('fieldset:enabled');
+await m.click("#talk");
+await m.waitForFunction(()=>window.rec?.processLocally);
+await m.click("#talk");
+console.log("Voice commands, saved wake name, stop and phone microphone handover passed");
 await m.click('#leave');await t.waitForSelector('#pairPhone:text("Pair phone")');
 await t.waitForFunction(()=>!document.fullscreenElement);
 await click(t,'next');assert.match(await t.innerText('#playerTitle'),/#3/);

@@ -1,5 +1,7 @@
-import { setupNavigation } from "./navigation.js?v=tv8screen";
-import { host } from "./link.js?v=tv8screen";
+import {voicePanel} from "./voice.js?v=tv9voice";
+import {normalize} from "./voice-commands.js";
+import { setupNavigation } from "./navigation.js?v=tv9voice";
+import { host } from "./link.js?v=tv9voice";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -53,6 +55,7 @@ export function setupControls(state, play, setMode, setFavorite) {
   const stage = $("stage"), field = $("number"), pair = $("pairPhone");
   let video = $("videoPlayer"), audio, gain, level = 100, link;
   let overlayTimer, digitTimer, hideTimer, digits = "";
+  let phoneVoice=false, ducked=null, restoreTimer, voice;
   const root = document.documentElement;
   const inSession = () => document.fullscreenElement === root;
   const full = () => stage.classList.contains("expanded");
@@ -96,7 +99,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     $("browse").hidden = full() || miniPiP();
     button("jump").title = previous ? "Return to #" + previous.number + " " + previous.name : "No previous channel yet";
     field.placeholder = channel ? "#" + channel.number : "CH #";
-    link?.send({ name: channel?.name.slice(0, 160), number: channel?.number,
+    link?.send({ wakeName:voice?.name, name: channel?.name.slice(0, 160), number: channel?.number,
       version: state.directoryVersion || 0, total: modeChannels(state).length,
       favoriteMode: state.favoriteMode, starred, playlistVersion:state.playlistVersion, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused,
       pip: pipMode(), previousNumber: previous?.number, note });
@@ -111,6 +114,8 @@ export function setupControls(state, play, setMode, setFavorite) {
   }
   function observe() {
     video.onvolumechange = () => {
+      if (ducked !== null && video.volume === Math.min(.25,ducked)) return;
+      ducked=null;
       if (video.volume < 1 || level <= 100) {
         level = Math.round(video.volume * 100);
         if (gain) gain.gain.value = 1;
@@ -133,6 +138,7 @@ export function setupControls(state, play, setMode, setFavorite) {
   // A MediaElementSource stays attached forever. Replace that element before
   // loading another provider, so ordinary non-CORS playback keeps its audio.
   function resetAudio() {
+    duck(false);
     if (!gain) return false;
     if (nativePiP()) {
       // Native PiP belongs to the old video element; preserve a usable window
@@ -155,6 +161,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     return true;
   }
   async function volume(target) {
+    duck(false);
     target = Math.min(200, Math.max(0, target));
     if (target > 100 && !gain) {
       const src = video.currentSrc;
@@ -376,6 +383,101 @@ export function setupControls(state, play, setMode, setFavorite) {
       if (!e.repeat || ["up","down"].includes(action)) command(action);
     }
   }, true);
+  function duck(armed) {
+    clearTimeout(restoreTimer);
+    if (armed) {
+      if (ducked===null && !video.muted && video.volume>.25) {
+        ducked=video.volume;
+        video.volume=.25;
+      }
+      restoreTimer=setTimeout(()=>duck(false),8500);
+    } else if (ducked!==null) {
+      const prior=ducked;
+      ducked=null;
+      video.volume=prior;
+    }
+  }
+  async function spoken(intent,remote=false) {
+    if (!intent || typeof intent.action!=="string") return;
+    duck(false);
+    cancelEntry();
+    const {action,number,query}=intent;
+    const valid=Number.isSafeInteger(number) && number>=0 && number<=200;
+    switch(action) {
+      case "muteOn": case "muteOff":
+        video.muted=action==="muteOn";
+        return notify(video.muted?"Muted":"Sound on");
+      case "unboost": if (level>100) return volume(100); return notify("Boost already off");
+      case "normal": return volume(100);
+      case "minimum": return volume(0);
+      case "setVolume": case "setBoost":
+        if (!valid || (action==="setVolume" ? number>100 : number<100))
+          return notify(action==="setVolume"?"Use volume 0–100":"Use boost 100–200");
+        return volume(number);
+      case "raise": case "lower":
+        if (valid) return volume(level+(action==="raise"?number:-number));
+        return notify("Use a smaller volume step");
+      case "fullOn": case "fullOff":
+        if (full()!==(action==="fullOn")) return fullscreen();
+        return notify(full()?"Already fullscreen":"Already in the directory");
+      case "pipOn": case "pipOff":
+        if ((pipMode()!=="off")!==(action==="pipOn")) return togglePiP(remote);
+        return notify(pipMode()==="off"?"PiP already off":"PiP already active");
+      case "move":
+        if (miniPiP()) $("moveMini").click();
+        else notify("Move is available for floating video");
+        return;
+      case "tvOn": case "tvOff":
+        if (root.classList.contains("tv")!==(action==="tvOn")) $("tvMode").click();
+        return notify(root.classList.contains("tv")?"TV mode":"Desktop controls");
+      case "favourites": case "local":
+        setMode(action==="favourites");
+        return notify(state.favoriteMode?"Favourite mode":"Local mode");
+      case "save": case "remove": {
+        const selected=number===undefined ? state.selectedChannel :
+          Number.isSafeInteger(number) && state.channels[number-1];
+        if (!selected) return notify("Choose a valid channel");
+        return setFavorite(selected,action==="save");
+      }
+      case "retry":
+        if (!state.selectedChannel) return notify("Select a channel first");
+        return command("tune",state.selectedChannel.number,remote);
+      case "find": case "search": case "list": {
+        if (action!=="list" && (typeof query!=="string" || query.length>80 || !query)) return;
+        if (action==="find") {
+          const list=modeChannels(state);
+          const exact=list.filter(c=>normalize(c.name)===normalize(query));
+          const candidates=exact.length ? exact : list.filter(c=>normalize(c.name).includes(normalize(query)));
+          if (candidates.length===1) return command("tune",candidates[0].number,remote);
+        }
+        if(full()) await fullscreen();
+        setMode(state.favoriteMode);
+        $("searchInput").value=query||"";
+        $("searchInput").dispatchEvent(new Event("input"));
+        $("browse").click();
+        return;
+      }
+      case "next": case "prev": case "jump": case "tune": case "pause": case "play": case "boost":
+        return command(action,number,remote);
+    }
+  }
+  voice=voicePanel({
+    prepare:audioReady,
+    owner(active) {
+      if (active) {
+        phoneVoice=false;
+        duck(false);
+        link?.send({type:"voiceOff"});
+      }
+      refresh();
+    },
+    wake:duck,
+    perform:spoken
+  });
+  function releasePhone() {
+    if (phoneVoice) duck(false);
+    phoneVoice=false;
+  }
   const dialog = $("pairing");
   function connect(restore) {
     return host({
@@ -386,11 +488,27 @@ export function setupControls(state, play, setMode, setFavorite) {
         notify(saved ? "Phone connected" : "Phone connected for this tab only");
       },
       waiting(message) {
+        releasePhone();
         pair.textContent = "Forget phone · waiting";
         pair.title = message;
         cancelEntry();
       },
       receive(data) {
+        if (data.action==="voiceOwner") {
+          if (data.active===true) {
+            voice.stop("Phone microphone selected");
+            phoneVoice=true;
+          } else releasePhone();
+          return;
+        }
+        if (data.action==="voiceWake") {
+          if (phoneVoice) duck(data.active===true);
+          return;
+        }
+        if (data.action==="voice") {
+          if (phoneVoice && !voice.active) spoken(data.intent,true);
+          return;
+        }
         if (data.action === "setMode") {
           if (typeof data.enabled === "boolean") setMode(data.enabled);
           return;
@@ -410,6 +528,7 @@ export function setupControls(state, play, setMode, setFavorite) {
         command(data.action, data.number, true);
       },
       ended(reason) {
+        releasePhone();
         cancelEntry();
         link = null;
         pair.textContent = pairLabel;

@@ -1,4 +1,5 @@
-import { join } from "./link.js?v=tv8screen";
+import {voicePanel} from "./voice.js?v=tv9voice";
+import { join } from "./link.js?v=tv9voice";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -133,8 +134,25 @@ $("previousPage").onclick = () => loadPage(page - 1);
 $("nextPage").onclick = () => loadPage(page + 1);
 search.oninput = () => loadPage(0, 160);
 guide.onclose = () => { clearTimeout(searchTimer); clearTimeout(timeout); requestId++; };
+const voice=voicePanel({
+  phone:true,
+  owner:active=>link?.send({action:"voiceOwner",active}),
+  wake:active=>link?.send({action:"voiceWake",active}),
+  perform(intent) {
+    if (!link?.connected) return;
+    if (intent.action==="list" || intent.action==="search") {
+      if (!guide.open) guide.showModal();
+      search.value=intent.query||"";
+      loadPage();
+      return;
+    }
+    if (guide.open) guide.close();
+    link.send({action:"voice",intent});
+  }
+});
 const link = join({
   waiting(message) {
+    voice.disconnect();
     guide.close();
     clearTimeout(timer);
     keys.disabled = true;
@@ -148,6 +166,8 @@ const link = join({
     $("status").textContent = saved ? "CONNECTED" : "CONNECTED · THIS TAB ONLY";
   },
   receive(state) {
+    if (state.type==="voiceOff") return voice.stop("Player microphone selected");
+    if (state.wakeName) voice.pairedName(state.wakeName);
     if (state.type === "channels") return showPage(state);
     current = state.number;
     const changed = syncMode(state);
@@ -172,6 +192,7 @@ const link = join({
     feedback(state.note);
   },
   ended(reason) {
+    voice.disconnect();
     guide.close();
     awake.checked = false;
     syncLock();
@@ -188,6 +209,7 @@ if (link) $("leave").hidden = false;
 keys.onclick = e => {
   const button = e.target.closest("button");
   if (!button || !link?.connected) return;
+  if (button.closest(".voice-buttons")) return;
   if (button.id === "mode") return scope(!favorites);
   if (button.id === "star") return link.send({action:"favorite", number:current, enabled:!starred, playlistVersion});
   if (button.id === "channels") {

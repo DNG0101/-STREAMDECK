@@ -22,3 +22,15 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i color=blue:size=320x180 -f lavfi -i sine=frequency=440 -t 30 -c:v libvpx -c:a libopus demo.webm
           python3 -m http.server 8051 --bind 127.0.0.1 &
           node tests/remote.cjs
+      - name: Verify local recognition with synthetic speech
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          espeak-ng -v en-us -s 135 -w voice.wav "Alexa, next channel"
+          mkdir -p Assistance
+          for f in engine.js config.js session.js actions.js acoustic.js native.js vosk.js capture.js speech-worker.js english.tar.gz; do
+            curl -fsSL --retry 2 "https://dng0101.github.io/Assistance/$f" -o "Assistance/$f"
+          done
+          touch voice-test.html
+          python3 -m http.server 8052 --bind 127.0.0.1 &
+          node tests/voice.cjs

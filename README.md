@@ -107,3 +107,18 @@ Use **TV** in the header to turn on larger labels and directional navigation. Re
 Use video on vehicle displays only while parked and where permitted. The app respects platform restrictions. Screen size alone cannot determine whether a vehicle is stationary.
 
 **PiP** on the player requests native picture-in-picture for a loaded video where the browser permits it. Safari's presentation mode is also supported. When native PiP is unavailable, or when you request PiP from the phone remote, the video floats within the player page. Use **Move** to change corners, **Pop out** to request a separate window when available, and **Exit PiP** to return. The in-page player requires the tab to remain visible. Browser playback permissions, supported codecs and device restrictions still apply.
+
+## Audio Assistance
+
+Select Audio Assistance on the player or connected remote. Choose a name and English accent, then start listening. Once saved in this browser, tap Audio Assistance to start again. Use the gear to edit the settings. Starting the other microphone stops the first one. Stop mic, “Raju stop listening”, leaving the page or losing the remote connection releases the corresponding microphone.
+
+Say the name with each command. You can also pause up to four seconds after the name. A partial command can extend the window in 1.2 second increments up to eight seconds. Numbers settle for 650 ms after a final recognition result. Keypad digits still use the four-second timer. The player briefly lowers playback while waiting for a command.
+
+- “Raju, channel number thirty two”, “next channel”, “previous channel”, “jump back”, “play”, “pause”, “retry channel”
+- “Raju, local mode”, “favourite mode”, “add channel 32 to favourites”, “remove this channel from favourites”, “search for sports”, “open BBC News”
+- “Raju, volume up”, “decrease volume by ten”, “volume 50”, “mute”, “unmute”, “boost 125”, “remove boost”
+- “Raju, full screen”, “exit full screen”, “PiP mode”, “move PiP”, “exit PiP”, “TV mode”, “exit TV mode”
+
+Use HTTPS or localhost and keep the listening page in the foreground. Native fullscreen, pop-out video and playback may require a tap on the player. On TVs without microphone support use the paired phone. Browsers can suspend microphone access during sleep or background use.
+
+Automatic recognition tries an installed on-device language pack, then local Vosk and Whisper from the same origin at /Assistance/ (DNG0101/Assistance Pages deployment). These optional models require a download. Self-hosters must also serve that deployment at /Assistance/ for these engines. Online browser speech is opt-in and can send audio to the browser vendor. The app saves the name and local preferences only, never recordings or transcripts. The paired link carries controls, search terms, wake status and the configured player name. The wake name is not authentication. Anyone in earshot and TV dialogue may activate it.
