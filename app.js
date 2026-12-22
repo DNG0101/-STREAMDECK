@@ -1,4 +1,5 @@
-import { setupControls, rememberChannel } from "./controls.js?v=tv6list";
+import { favoriteStore } from "./favorites.js?v=tv7modes";
+import { setupControls, rememberChannel } from "./controls.js?v=tv7modes";
 let controls;
 import { parseM3U, parseExtinf } from "./playlist-parser.js";
 
@@ -20,6 +21,8 @@ const state = {
   searchTerm: "",
   visibleLimit: MAX_RENDERED_CHANNELS,
   favorites: [],
+  favoriteMode: false,
+  favoriteChannels: [],
   recent: [],
   hls: null,
   playbackToken: 0,
@@ -64,7 +67,12 @@ function setText(selector, value) { const node = qs(selector); if (node) node.te
 
 function bootstrap() {
   bindEvents();
-  controls = setupControls(state, playChannel);
+  controls = setupControls(state, playChannel, setMode, setFavorite);
+  window.addEventListener("storage", event => {
+    if (!state.store || (event.key !== null && event.key !== state.store.key)) return;
+    state.store.read();
+    syncFavorites();
+  });
   updateCounts();
   updateDiagnostics();
   const startupUrl = getStartupPlaylistUrl();
@@ -105,13 +113,9 @@ function bindEvents() {
     renderDirectory();
   });
   document.querySelectorAll(".filter-tab").forEach((button) => button.addEventListener("click", () => {
-    state.selectedView = button.dataset.view;
+    if (button.dataset.view !== "recent") return setMode(button.dataset.view === "favorites");
+    state.selectedView = "recent";
     state.visibleLimit = MAX_RENDERED_CHANNELS;
-    document.querySelectorAll(".filter-tab").forEach((tab) => {
-      const active = tab === button;
-      tab.classList.toggle("active", active);
-      tab.setAttribute("aria-selected", String(active));
-    });
     renderDirectory();
   }));
   qs("#loadMoreButton").addEventListener("click", () => {
@@ -172,7 +176,9 @@ async function loadPlaylist(url) {
     if (loadToken !== state.playbackToken) return;
     setLoading(false);
     state.channels = [];
-    renderDirectory();
+    state.store = null;
+    state.selectedChannel = state.previousChannel = null;
+    syncFavorites();
     updateConnection("error", "Load failed");
     showPlaylistError(classifyPlaylistError(error));
   }
@@ -193,7 +199,9 @@ async function loadPlaylistFile(file) {
   } catch {
     setLoading(false);
     state.channels = [];
-    renderDirectory();
+    state.store = null;
+    state.selectedChannel = state.previousChannel = null;
+    syncFavorites();
     updateConnection("error", "File failed");
     showPlaylistError("The selected playlist file could not be read.");
   }
@@ -205,6 +213,11 @@ function installPlaylist(parsedChannels, sourceText, baseUrl, loadToken, sourceL
   state.localPlaylistText = baseUrl ? "" : sourceText;
   state.playlistUrl = sourceLabel;
   state.channels = channels;
+  state.store = favoriteStore((baseUrl ? "url:" : "file:") + sourceLabel, channels);
+  state.favorites = state.store.ids();
+  state.favoriteMode = false;
+  state.playlistVersion = (state.playlistVersion || 0) + 1;
+  updateModeChannels();
   state.directoryVersion = (state.directoryVersion || 0) + 1;
   state.selectedChannel = null;
   state.previousChannel = null;
@@ -298,8 +311,34 @@ async function fetchWithTimeout(url, timeoutMs) {
   } finally { clearTimeout(timeout); }
 }
 
+function updateModeChannels() {
+  const ids = new Set(state.favorites);
+  state.favoriteChannels = state.channels.filter(channel => ids.has(channel.id));
+}
+
+function setMode(enabled) {
+  state.favoriteMode = enabled;
+  state.selectedView = enabled ? "favorites" : "all";
+  state.selectedGroup = "all";
+  state.searchTerm = "";
+  state.visibleLimit = MAX_RENDERED_CHANNELS;
+  qs("#searchInput").value = "";
+  qs("#clearSearch").hidden = true;
+  qs("#groupSelect").value = "all";
+  controls.cancelEntry();
+  state.directoryVersion = (state.directoryVersion || 0) + 1;
+  renderDirectory();
+  controls.refresh(enabled ? "Favourite mode" : "Local mode");
+}
+
 function renderDirectory() {
-  state.filteredChannels = filterChannels(state.channels, {
+  document.querySelectorAll(".filter-tab").forEach(tab => {
+    const active = tab.dataset.view === state.selectedView;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  setText("#directoryHeading", state.favoriteMode ? "Favourite channels" : "All channels");
+  state.filteredChannels = filterChannels(state.favoriteMode ? state.favoriteChannels : state.channels, {
     search: state.searchTerm, group: state.selectedGroup, view: state.selectedView,
     favorites: state.favorites, recent: state.recent
   });
@@ -309,7 +348,7 @@ function renderDirectory() {
     const empty = document.createElement("div");
     empty.className = "list-placeholder";
     const icon = document.createElement("span"); icon.className = "placeholder-icon"; icon.textContent = state.channels.length ? "⌕" : "⌁";
-    const message = document.createElement("p"); message.textContent = state.channels.length ? "No channels match this view." : "Load a playlist to see channels.";
+    const message = document.createElement("p"); message.textContent = state.favoriteMode && !state.favorites.length ? "Switch to Local mode and star a channel to add it here." : state.channels.length ? "No channels match this view." : "Load a playlist to see channels.";
     empty.append(icon, message); list.append(empty);
   } else {
     const fragment = document.createDocumentFragment();
@@ -330,7 +369,7 @@ function createChannelItem(channel) {
   item.setAttribute("aria-label", `Play channel ${channel.number} ${channel.name}`);
   item.addEventListener("click", () => playChannel(channel));
   item.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.target === item && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       playChannel(channel);
     }
@@ -344,7 +383,7 @@ function createChannelItem(channel) {
   favorite.className = "favorite-button" + (state.favorites.includes(channel.id) ? " is-favorite" : "");
   favorite.type = "button"; favorite.textContent = state.favorites.includes(channel.id) ? "★" : "☆";
   favorite.setAttribute("aria-label", state.favorites.includes(channel.id) ? `Remove ${channel.name} from favorites` : `Add ${channel.name} to favorites`);
-  favorite.addEventListener("click", (event) => { event.stopPropagation(); toggleFavorite(channel.id); });
+  favorite.addEventListener("click", (event) => { event.stopPropagation(); setFavorite(channel, !state.favorites.includes(channel.id)); });
   item.append(logo, copy, favorite);
   return item;
 }
@@ -367,6 +406,7 @@ function createLogo(channel, large) {
 
 async function playChannel(channel) {
   if (!qs("#playlistProgress").hidden) return;
+  if (state.favoriteMode && !state.favorites.includes(channel.id)) return showToast("Switch to Local mode to play this channel");
   const token = ++state.playbackToken;
   rememberChannel(state, channel);
   addRecent(channel.id);
@@ -558,14 +598,24 @@ function updateCounts() {
   const allTab = document.querySelector('[data-view="all"] span');
   const favoritesTab = document.querySelector('[data-view="favorites"] span');
   if (allTab) allTab.textContent = state.channels.length.toLocaleString();
-  if (favoritesTab) favoritesTab.textContent = state.favorites.filter((id) => state.channels.some((channel) => channel.id === id)).length;
+  if (favoritesTab) favoritesTab.textContent = state.favorites.length;
 }
 
-function toggleFavorite(id) {
+function syncFavorites(note = "") {
+  state.favorites = state.store?.ids() || [];
+  updateModeChannels();
   state.directoryVersion = (state.directoryVersion || 0) + 1;
-  state.favorites = state.favorites.includes(id) ? state.favorites.filter((item) => item !== id) : [...state.favorites, id];
   renderDirectory();
-  controls.refresh();
+  controls.refresh(note);
+}
+
+function setFavorite(channel, enabled) {
+  if (!state.store || state.channels[channel?.number - 1] !== channel) return;
+  const saved = state.store.write(channel.id, enabled);
+  const note = saved ? (enabled ? "Added to favourites" : "Removed from favourites") :
+    "Browser storage unavailable. Changes apply to this tab only.";
+  syncFavorites(note);
+  if (!saved) showToast(note);
 }
 
 function addRecent(id) {

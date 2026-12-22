@@ -139,3 +139,45 @@ test("remote directory pages, searches and favorites exclude stream URLs", () =>
   assert.equal(channelPage(state,{favorites:true}).items[0].number,11517);
   assert(!JSON.stringify(first).includes("private.example"));
 });
+
+import { favoriteStore } from "../favorites.js";
+import { modeChannels } from "../controls.js";
+
+test("saved stars survive reordering and stay scoped to a playlist", () => {
+  const storage = new Map();
+  const prior = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {configurable:true,value:{
+    getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v)
+  }});
+  try {
+    const channels = [{id:"1",name:"News",url:"https://example.com/a"}, {id:"2",name:"News",url:"https://example.com/b"}];
+    const first = favoriteStore("url:private", channels);
+    assert(first.write("2", true));
+    const reordered = [{...channels[1],id:"x"},{...channels[0],id:"y"}];
+    assert.deepEqual(favoriteStore("url:private",reordered).ids(),["x"]);
+    assert.deepEqual(favoriteStore("url:other",reordered).ids(),[]);
+    assert.doesNotMatch(JSON.stringify([...storage]),/private|example.com/);
+    first.write("2",false);
+    assert.deepEqual(favoriteStore("url:private",channels).ids(),[]);
+    storage.set(first.key, "broken");
+    assert.deepEqual(favoriteStore("url:private",channels).ids(),[]);
+    localStorage.setItem = () => { throw Error("Storage unavailable"); };
+    assert.equal(first.write("1",true),false);
+    assert.deepEqual(first.ids(),["1"]);
+  } finally {
+    if (prior) Object.defineProperty(globalThis,"localStorage",prior);
+    else delete globalThis.localStorage;
+  }
+});
+
+test("mode navigation ignores search and cannot jump outside favourites", () => {
+  const channels = [1,2,3].map(number=>({number,id:String(number)}));
+  const state = { channels, filteredChannels:[], favorites:["1","3"], favoriteChannels:[channels[0],channels[2]],
+    selectedChannel:channels[0], previousChannel:channels[1] };
+  assert.equal(adjacent(modeChannels(state),channels[0],1),channels[1]);
+  state.favoriteMode=true;
+  assert.equal(adjacent(modeChannels(state),channels[0],1),channels[2]);
+  assert.equal(jumpTarget(state),null);
+  state.favoriteChannels=[];
+  assert.equal(adjacent(modeChannels(state),channels[0],1),undefined);
+});

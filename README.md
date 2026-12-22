@@ -8,7 +8,7 @@ The first load always attempts:
 
 `https://iptv-org.github.io/iptv/index.m3u`
 
-Use the URL field to load another `.m3u` or `.m3u8` playlist. **Reset** restores the default, and **Reload** refetches the current URL. You can also use **Open file** to load a playlist downloaded to your device; this is the browser-safe route when a remote playlist does not allow CORS. Favorites, recent channels, and the theme are session-only and are cleared on refresh; only optional remote pairing uses localStorage.
+Use the URL field to load another `.m3u` or `.m3u8` playlist. **Reset** restores the default, and **Reload** refetches the current URL. You can also use **Open file** to load a playlist downloaded to your device; this is the browser-safe route when a remote playlist does not allow CORS. The player saves favourites per playlist in localStorage. Recent channels and the theme reset on refresh.
 
 For a direct-link variant, append an encoded playlist URL to the Pages URL:
 
@@ -60,7 +60,7 @@ The app classifies common failures (playlist fetch errors, timeouts, HTTP errors
 
 Relative stream URLs are resolved against the remote playlist URL. `#EXTGRP`, common `EXTINF` attributes, missing logos, duplicate names, and malformed individual entries are handled without stopping the remaining catalogue.
 
-No user playlist, favorites, recent history, theme choice, or stream URL is persisted by the application. Data exists only in active memory while the page is open.
+Local storage holds favourite identifiers and optional phone pairing details. The player does not save raw playlist or stream URLs in these records.
 
 ## Test suite
 
@@ -74,7 +74,7 @@ The browser matrix still depends on the browser and external stream providers. T
 
 ## TV controls and optional remote
 
-Numbers start at 1 in playlist order. They stay fixed through filtering and may change if the provider reorders the playlist. Each digit appears immediately on the player and phone. The player tunes four seconds after the last digit. Backspace edits the number and Clear cancels it. A physical Enter key tunes immediately. Up/down step through the current view and wrap around. Left/right or −/+ adjust volume in 5% steps. M mutes and F toggles fullscreen.
+Numbers start at 1 in playlist order. They stay fixed through filtering and may change if the provider reorders the playlist. Each digit appears immediately on the player and phone. The player tunes four seconds after the last digit. Backspace edits the number and Clear cancels it. A physical Enter key tunes immediately. Up/down step through the active mode and wrap around. Left/right or −/+ adjust volume in 5% steps. M mutes and F toggles fullscreen.
 
 Boost adds 25 percentage points above normal maximum up to 200% gain. Start with low speaker volume. Boost resets on channel changes and requires Web Audio with same-origin media or a compatible MediaSource stream such as hls.js. External native streams may only support standard volume. Some devices reserve volume for hardware buttons.
 
@@ -89,4 +89,13 @@ The player workflow runs the unit suite and a two-page Chrome test with generate
 
 ### Browse on the phone
 
-Tap **Channels** next to Fullscreen. Search by channel name, exact number, or group. Choose **Favorites** for channels starred on the player. Tap a row to switch immediately or **Close** to go back. The current channel is highlighted. Previous and Next move through 24 results at a time. Browsing on the phone leaves the player's filters untouched. The four-second delay still applies to the numeric keypad.
+Tap **Channels** next to Fullscreen. Search by channel name, exact number, or group. Use the star beside each channel to add or remove it without switching playback. Tap a row to switch immediately or **Close** to go back. The current channel is highlighted. Previous and Next move through 24 results at a time. Phone searches stay on the phone. Changing mode resets filters on both screens. The four-second delay still applies to the numeric keypad.
+
+
+### Local and Favourite modes
+
+The player starts in **Local mode** for each playlist load. Tap the mode button on either device to alternate between all channels and **Favourite mode**. The All and Favourites tabs also change the mode. A reconnecting phone follows the player.
+
+Star the playing channel on either device or tap a star beside any channel in the directory. Favourites stay in the player browser after you disconnect or refresh. Clearing site data removes them. The phone receives channel details and star status through the paired connection. It cannot read arbitrary browser storage.
+
+Switching modes or removing the current star leaves playback running. CH + and CH − follow playlist order within the selected mode, even during a search. If the current channel is outside the list, CH + starts at the first favourite and CH − at the last. Numbers stay unchanged. In Favourite mode, direct tuning and Jump only select favourites. Switch to Local mode to browse other channels.

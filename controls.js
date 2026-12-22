@@ -1,4 +1,4 @@
-import { host } from "./link.js?v=tv6list";
+import { host } from "./link.js?v=tv7modes";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -16,7 +16,8 @@ export function rememberChannel(state, channel) {
 export function jumpTarget(state) {
   const previous = state.previousChannel;
   return previous && previous !== state.selectedChannel &&
-    state.channels[previous.number - 1] === previous ? previous : null;
+    state.channels[previous.number - 1] === previous &&
+    (!state.favoriteMode || state.favorites.includes(previous.id)) ? previous : null;
 }
 
 const $ = id => document.getElementById(id);
@@ -28,7 +29,7 @@ export function channelPage(state, request) {
   const numeric = /^#?\d+$/.test(query);
   const favorites = new Set(state.favorites);
   const matches = state.channels.filter(c => {
-    if (request.favorites && !favorites.has(c.id)) return false;
+    if ((state.favoriteMode || request.favorites) && !favorites.has(c.id)) return false;
     if (numeric) return c.number === Number(query.replace("#",""));
     return terms.every(term => c.searchText.includes(term));
   });
@@ -39,11 +40,15 @@ export function channelPage(state, request) {
     number: c.number, name: c.name.slice(0,100), group: (c.group || "").slice(0,40),
     favorite: favorites.has(c.id)
   }));
-  return { type: "channels", requestId: request.requestId, version: state.directoryVersion || 0,
+  return { type: "channels", playlistVersion:state.playlistVersion, requestId: request.requestId, version: state.directoryVersion || 0,
     count: matches.length, offset, page, last, items };
 }
 
-export function setupControls(state, play) {
+export function modeChannels(state) {
+  return state.favoriteMode ? state.favoriteChannels : state.channels;
+}
+
+export function setupControls(state, play, setMode, setFavorite) {
   const stage = $("stage"), field = $("number"), pair = $("pairPhone");
   let video = $("videoPlayer"), audio, gain, level = 100, link;
   let overlayTimer, digitTimer, hideTimer, digits = "";
@@ -60,6 +65,12 @@ export function setupControls(state, play) {
   const button = action => stage.querySelector('[data-act="' + action + '"]');
   function refresh(note = "") {
     const channel = state.selectedChannel;
+    const starred = !!channel && state.favorites.includes(channel.id);
+    button("mode").textContent = state.favoriteMode ? "★ Favourite mode" : "Local mode";
+    button("mode").setAttribute("aria-pressed", String(state.favoriteMode));
+    button("star").disabled = !channel;
+    button("star").textContent = starred ? "★" : "☆";
+    button("star").setAttribute("aria-pressed", String(starred));
     const volume = video.muted ? "Muted" : level + "%";
     button("mute").textContent = volume;
     button("boost").classList.toggle("active", level > 100);
@@ -71,7 +82,8 @@ export function setupControls(state, play) {
     button("jump").title = previous ? "Return to #" + previous.number + " " + previous.name : "No previous channel yet";
     field.placeholder = channel ? "#" + channel.number : "CH #";
     link?.send({ name: channel?.name.slice(0, 160), number: channel?.number,
-      version: state.directoryVersion || 0, total: state.channels.length, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused,
+      version: state.directoryVersion || 0, total: modeChannels(state).length,
+      favoriteMode: state.favoriteMode, starred, playlistVersion:state.playlistVersion, digits, volume, full: full(), nativeScreen: inSession(), paused: video.paused,
       pip: pipMode(), previousNumber: previous?.number, note });
   }
   function notify(text) {
@@ -263,6 +275,10 @@ export function setupControls(state, play) {
   }
   function command(action, number, remote = false) {
     switch (action) {
+      case "mode": return setMode(!state.favoriteMode);
+      case "star":
+        if (state.selectedChannel) setFavorite(state.selectedChannel, !state.favorites.includes(state.selectedChannel.id));
+        return;
       case "digit":
         if (Number.isInteger(number) && number >= 0 && number <= 9) enter(digits + number);
         return;
@@ -275,7 +291,10 @@ export function setupControls(state, play) {
         const channel = action === "tune"
           ? Number.isSafeInteger(number) && state.channels[number - 1]
           : action === "jump" ? jumpTarget(state)
-          : adjacent(state.filteredChannels, state.selectedChannel, action === "next" ? 1 : -1);
+          : adjacent(modeChannels(state), state.selectedChannel, action === "next" ? 1 : -1);
+        if (state.favoriteMode && !state.favoriteChannels.length) return notify("No favourites yet. Star channels in Local mode.");
+        if (state.favoriteMode && channel && !state.favorites.includes(channel.id))
+          return notify("Choose a favourite or switch to Local mode");
         if (!channel) return notify(action === "jump" ? "No previous channel yet" : action === "tune" ? "Choose channel 1–" + state.channels.length : "No channels in this view");
         play(channel);
         break;
@@ -339,6 +358,16 @@ export function setupControls(state, play) {
         cancelEntry();
       },
       receive(data) {
+        if (data.action === "setMode") {
+          if (typeof data.enabled === "boolean") setMode(data.enabled);
+          return;
+        }
+        if (data.action === "favorite") {
+          const channel = Number.isSafeInteger(data.number) && state.channels[data.number - 1];
+          if (!channel || data.playlistVersion !== state.playlistVersion || typeof data.enabled !== "boolean")
+            return notify("Playlist changed. Choose again.");
+          return setFavorite(channel, data.enabled);
+        }
         if (data.action === "channels") {
           if (Number.isSafeInteger(data.requestId)) link.send(channelPage(state, data));
           return;

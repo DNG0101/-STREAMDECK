@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv6list">
+    <link rel="stylesheet" href="controls.css?v=tv7modes">
   </head>
   <body>
     <div class="app-shell">
@@ -96,6 +96,8 @@
                 <button data-act="pip" aria-pressed="false" title="Picture-in-picture">PiP</button>
                 <button data-act="popout" hidden title="Open a native floating video window">Pop out</button>
                 <button data-act="full">⛶ Fullscreen</button>
+                <button data-act="mode" aria-pressed="false" title="Switch between all channels and favourites">Local mode</button>
+                <button data-act="star" title="Star or unstar the current channel" aria-label="Favourite current channel" aria-pressed="false" disabled>☆</button>
                 <button id="pairPhone">Pair phone + fullscreen</button>
               </div>
               </div>
@@ -190,6 +192,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv6list"></script>
+    <script type="module" src="app.js?v=tv7modes"></script>
   </body>
 </html>

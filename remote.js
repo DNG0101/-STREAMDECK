@@ -1,4 +1,4 @@
-import { join } from "./link.js?v=tv6list";
+import { join } from "./link.js?v=tv7modes";
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -43,8 +43,10 @@ window.addEventListener("hashchange", () => {
   if (/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash)) location.reload();
 });
 const guide = $("guide"), choices = $("choices"), search = $("findChannel");
+let starred = false, playlistVersion, scrollPosition = 0;
 let requestId = 0, version, page = 0, favorites = false, current, searchTimer, timeout;
-function loadPage(target = 0, delay = 0) {
+function loadPage(target = 0, delay = 0, preserve = false) {
+  scrollPosition = preserve ? choices.scrollTop : 0;
   clearTimeout(searchTimer);
   clearTimeout(timeout);
   const serial = ++requestId;
@@ -60,7 +62,7 @@ function loadPage(target = 0, delay = 0) {
   }, delay);
 }
 function highlight() {
-  for (const row of choices.children) row.setAttribute("aria-current", String(Number(row.dataset.number) === current));
+  for (const row of choices.querySelectorAll("[data-number]")) row.setAttribute("aria-current", String(Number(row.dataset.number) === current));
 }
 function showPage(result) {
   if (!guide.open || result.requestId !== requestId) return;
@@ -70,14 +72,14 @@ function showPage(result) {
   $("nextPage").disabled = page >= result.last;
   $("count").textContent = result.count
     ? (result.offset + 1) + "–" + (result.offset + result.items.length) + " of " + result.count
-    : favorites && !search.value ? "Star a channel on the player to see it here." : "No channels found.";
+    : favorites && !search.value ? "Tap All and star a channel to add it here." : "No channels found.";
   choices.replaceChildren();
   for (const item of result.items) {
     const row = document.createElement("button");
     row.dataset.number = item.number;
     const number = document.createElement("strong"), name = document.createElement("span");
     number.textContent = "#" + item.number;
-    name.textContent = (item.favorite ? "★ " : "") + item.name;
+    name.textContent = item.name;
     if (item.group) {
       const group = document.createElement("small");
       group.textContent = item.group;
@@ -89,16 +91,40 @@ function showPage(result) {
       link.send({action:"tune", number:item.number, version:result.version});
       guide.close();
     };
-    choices.append(row);
+    const entry = document.createElement("div"), star = document.createElement("button");
+    star.className = "guide-star";
+    star.setAttribute("aria-label", (item.favorite ? "Remove from favourites " : "Add to favourites ") + item.name);
+    star.setAttribute("aria-pressed", String(item.favorite));
+    star.textContent = item.favorite ? "★" : "☆";
+    star.onclick = () => {
+      if (link.connected) link.send({action:"favorite", number:item.number, enabled:!item.favorite, playlistVersion:result.playlistVersion});
+    };
+    entry.append(row, star);
+    choices.append(entry);
   }
   highlight();
-  choices.scrollTop = 0;
+  choices.scrollTop = scrollPosition;
 }
-function scope(onlyFavorites) {
-  favorites = onlyFavorites;
+function scope(enabled) {
+  if (link.connected) link.send({action:"setMode", enabled});
+}
+function syncMode(state) {
+  const changed = favorites !== state.favoriteMode;
+  favorites = !!state.favoriteMode;
+  starred = !!state.starred;
+  playlistVersion = state.playlistVersion;
+  $("mode").textContent = favorites ? "★ Favourite mode" : "Local mode";
+  $("mode").setAttribute("aria-pressed",String(favorites));
+  $("star").textContent = starred ? "★ Saved" : "☆ Star";
+  $("star").disabled = !current;
+  $("star").setAttribute("aria-pressed",String(starred));
+  if (changed) {
+    page = 0;
+    search.value = "";
+  }
   $("allChannels").setAttribute("aria-pressed", String(!favorites));
   $("favorites").setAttribute("aria-pressed", String(favorites));
-  loadPage();
+  return changed;
 }
 $("allChannels").onclick = () => scope(false);
 $("favorites").onclick = () => scope(true);
@@ -124,8 +150,9 @@ const link = join({
   receive(state) {
     if (state.type === "channels") return showPage(state);
     current = state.number;
+    const changed = syncMode(state);
     if (guide.open) {
-      if (state.version !== version) loadPage();
+      if (state.version !== version || changed) loadPage(page, 0, !changed);
       else highlight();
     }
     version = state.version;
@@ -161,6 +188,8 @@ if (link) $("leave").hidden = false;
 keys.onclick = e => {
   const button = e.target.closest("button");
   if (!button || !link?.connected) return;
+  if (button.id === "mode") return scope(!favorites);
+  if (button.id === "star") return link.send({action:"favorite", number:current, enabled:!starred, playlistVersion});
   if (button.id === "channels") {
     if (digits) link.send({action:"clear"});
     guide.showModal();
