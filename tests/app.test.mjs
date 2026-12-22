@@ -249,3 +249,10 @@ test("negated, conflicting or ambiguous speech cannot tune or reverse mute",()=>
   assert.equal(resolve("next channel","alexa next channel"),"next channel");
   assert.equal(resolveSpeech({name:"alexa"},"","alexa mute",.2),"");
 });
+test("a weak first word does not overrule a strong wake with agreement on channel number",()=>{
+  const options={name:"raju"};
+  const open="value channel number thirty two", focused="raju channel number thirty two";
+  assert.equal(resolveSpeech(options,open,focused,.98,.35),focused);
+  assert.equal(resolveSpeech(options,open,focused,.98,.88),"cancel");
+  assert.equal(resolveSpeech(options,open,focused,.6,.35),"cancel");
+});

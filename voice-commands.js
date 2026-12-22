@@ -219,7 +219,7 @@ export function canonicalWake(raw,{name,alias}) {
 
 // Resolve overlapping results once. Never infer an action solely from an
 // interim hypothesis, or silently choose between contradictory commands.
-export function resolveSpeech(opts,open="",focused="",confidence=1) {
+export function resolveSpeech(opts,open="",focused="",confidence=1,openConfidence=1) {
   const prefix=opts.name+" ";
   const split=raw=>{
     const text=canonicalWake(raw,opts);
@@ -242,7 +242,7 @@ export function resolveSpeech(opts,open="",focused="",confidence=1) {
       ["search","find"].includes(a.intent.action)) return a.text;
 
   // Reject a different clearly heard speaker name before a valid command.
-  if (!a.woke && b.woke && b.body && a.text.endsWith(" "+b.body) &&
+  if ((openConfidence>=.5 || confidence<.9) && !a.woke && b.woke && b.body && a.text.endsWith(" "+b.body) &&
       a.text.split(" ").length===b.body.split(" ").length+1 &&
       (!a.text.startsWith(opts.name.slice(0,3)) || opts.name.startsWith(a.text.split(" ")[0]))) return "cancel";
   if (b.intent && (!a.intent || b.woke)) {

@@ -1,4 +1,4 @@
-import {grammar,resolveSpeech,canonicalWake} from "./voice-commands.js?v=tv10speech";
+import {grammar,resolveSpeech,canonicalWake} from "./voice-commands.js?v=tv11speech";
 import {browserRecognizer,startBrowserSpeech} from "./voice-native.js";
 
 // Reuse the existing GitHub Pages deployment and models on the same origin.
@@ -82,7 +82,7 @@ async function offline(run, name, opts, hooks) {
       if(end>=0 && end<=lastEnd+.12) continue;
       lastEnd=Math.max(lastEnd,end);
       previous="";
-      const text=resolveSpeech(opts,pair[0]?.text,pair[1]?.text,pair[1]?.confidence);
+      const text=resolveSpeech(opts,pair[0]?.text,pair[1]?.text,pair[1]?.confidence,pair[0]?.confidence);
       if (text) hooks.hear(text,true);
     }
   }

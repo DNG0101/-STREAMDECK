@@ -1,5 +1,5 @@
-import {VoiceSession,normalize} from "./voice-commands.js?v=tv10speech";
-import {listen} from "./voice-engine.js?v=tv10speech";
+import {VoiceSession,normalize} from "./voice-commands.js?v=tv11speech";
+import {listen} from "./voice-engine.js?v=tv11speech";
 
 const $=id=>document.getElementById(id);
 const key="streamdeck:voice:v1";
