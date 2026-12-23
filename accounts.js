@@ -85,3 +85,16 @@ export async function shareGroup(enabled){
   localStorage.setItem(key,JSON.stringify(profile));
   return profile;
 }
+
+// Older TVs may predate the private group tag. Verify the entered password
+// locally against the existing registration without changing the pairing.
+export async function matchesPassword(profile,password){
+  if(!profile||!password||password.length>128)return false;
+  if(validSuffix(profile.tag))return await groupTag(profile.name,password)===profile.tag;
+  const {client}=await opaque();
+  const {clientLoginState,startLoginRequest}=client.startLogin({password});
+  const {serverLoginState,loginResponse}=await challenge(profile,startLoginRequest);
+  const answer=client.finishLogin({clientLoginState,password,loginResponse});
+  if(!answer)return false;
+  return await verify(serverLoginState,answer.finishLoginRequest)===answer.sessionKey;
+}

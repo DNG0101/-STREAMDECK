@@ -1,4 +1,4 @@
-import {groupTag,updateInvite,publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv19login";
+import {matchesPassword,updateInvite,publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv20copy";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
@@ -652,6 +652,8 @@ export function setupControls(state, play, setMode, setFavorite) {
     const revision=++settingsRevision;
     const profile=account();
     resetInvite();
+    $("linkUser").textContent=profile?.name||"";
+    $("passwordLinkForm").reset();
     $("revokeInvite").hidden=!profile?.inviteKey;
     $("accountForm").hidden=!!profile;
     $("accountInfo").hidden=!profile;
@@ -690,7 +692,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     $("manualInvite").value="";
     $("manualInvite").hidden=true;
     $("inviteStatus").textContent="";
-    $("revokeInvite").textContent="Revoke link";
+    $("revokeInvite").textContent="Revoke key link";
   }
   function lengthRule(){
     const min=$("allowShort").checked?6:8;
@@ -698,16 +700,11 @@ export function setupControls(state, play, setMode, setFavorite) {
     $("playerPassword").placeholder="At least "+min+" characters";
   }
   $("allowShort").onchange=lengthRule;
-  $("passwordOptions").ontoggle=()=>{
-    if(!$("passwordOptions").open){
-      $("passwordLinkForm").reset();
-      resetInvite();
-    }
-  };
+  $("linkPassword").oninput=resetInvite;
   settings.onclose=()=>{
     $("accountForm").reset();
     lengthRule();
-    $("passwordOptions").open=false;
+    $("keyOptions").open=false;
     $("passwordLinkForm").reset();
     resetInvite();
   };
@@ -728,14 +725,14 @@ export function setupControls(state, play, setMode, setFavorite) {
   $("passwordLinkForm").onsubmit=async e=>{
     e.preventDefault();
     resetInvite();
+    $("keyOptions").open=false;
     const profile=account(),revision=copyRevision;
     const password=$("linkPassword").value;
     $("passwordLinkForm").reset();
     try{
-      if(!profile?.tag)throw Error();
-      const tag=await groupTag(profile.name,password);
+      const matched=await matchesPassword(profile,password);
       if(revision!==copyRevision||!settings.open)return;
-      if(tag!==profile.tag){
+      if(!matched){
         $("inviteStatus").textContent="Password does not match this TV.";
         return;
       }
@@ -746,7 +743,8 @@ export function setupControls(state, play, setMode, setFavorite) {
       if(revision===copyRevision)$("inviteStatus").textContent="Unable to verify this TV password.";
     }
   };
-  $("copyInvite").onclick=async()=>{
+  $("copyKey").onclick=async()=>{
+    $("passwordLinkForm").reset();
     resetInvite();
     let profile;
     try{
@@ -762,7 +760,8 @@ export function setupControls(state, play, setMode, setFavorite) {
     await copyURL(url,copyRevision);
   };
   $("revokeInvite").onclick=()=>{
-    if($("revokeInvite").textContent==="Revoke link"){
+    if($("revokeInvite").textContent==="Revoke key link"){
+      resetInvite();
       $("revokeInvite").textContent="Confirm revocation";
       $("inviteStatus").textContent="This also disconnects all phones paired with this link.";
       return;

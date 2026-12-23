@@ -289,7 +289,8 @@ button, .channel-item { touch-action:manipulation }
 #accountDialog .shareOption { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:15px; cursor:pointer }
 #accountDialog .shareOption input { width:20px; height:20px; margin:0; flex:none; accent-color:var(--accent) }
 #quickAccess { padding-bottom:12px; border-bottom:1px solid #ffffff26 }
-#passwordOptions summary {cursor:pointer; padding:12px 0; font-size:15px}
+#linkUser { overflow-wrap:anywhere }
+#keyOptions summary {cursor:pointer; padding:12px 0; font-size:15px}
 #quickAccess h3 { font-size:17px; margin:12px 0 4px }
 #quickAccess button { margin:3px 0; min-height:44px }
 #manualInvite { width:100%; box-sizing:border-box; font-size:16px; padding:10px; margin-top:8px }

@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv19login">
+    <link rel="stylesheet" href="controls.css?v=tv20copy">
   </head>
   <body>
     <div class="app-shell">
@@ -205,19 +205,19 @@
       </form>
       <div id="accountInfo" hidden>
         <section id="quickAccess">
-          <h3>One-tap remote</h3>
-          <p>Anyone with this link can control this TV until you revoke it. Opening it replaces the saved remote on that phone after connecting.</p>
-          <button class="button button-primary" id="copyInvite">Copy remote link</button>
-          <button class="button button-quiet" id="revokeInvite" hidden>Revoke link</button>
-          <input id="manualInvite" aria-label="Private remote link" readonly hidden>
-          <details id="passwordOptions">
-            <summary>Username and password link</summary>
-            <p>Anyone with the URL can read your password and control all matching TVs. Revoke link only affects the separate one-tap key. Change the password on every matching TV to invalidate this URL.</p>
-            <form id="passwordLinkForm" class="account-fields">
-              <label>Re-enter TV password<input type="password" required maxlength="128" id="linkPassword" autocomplete="off"></label>
-              <button class="button button-primary" id="copyPassword" type="submit">Copy password link</button>
-            </form>
+          <h3>Remote link for <span id="linkUser"></span></h3>
+          <p id="passwordWarning">Anyone with this link can read your password and control all matching TVs. Only share it with trusted people.</p>
+          <form id="passwordLinkForm" class="account-fields" autocomplete="off">
+            <label>Re-enter TV password<input type="password" required maxlength="128" id="linkPassword" autocomplete="off" aria-describedby="passwordWarning"></label>
+            <button class="button button-primary" id="copyInvite" type="submit">Copy remote link</button>
+          </form>
+          <details id="keyOptions">
+            <summary>Revocable key link</summary>
+            <p>For this TV only. Revoking this key leaves password links active. To invalidate a password link, change the password on each matching TV.</p>
+            <button class="button button-quiet" id="copyKey" type="button">Copy key link</button>
+            <button class="button button-quiet" id="revokeInvite" type="button" hidden>Revoke key link</button>
           </details>
+          <input id="manualInvite" aria-label="Private remote link" readonly hidden>
           <p id="inviteStatus" role="status"></p>
         </section>
         <p>Public TV ID</p>
@@ -254,6 +254,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv19login"></script>
+    <script type="module" src="app.js?v=tv20copy"></script>
   </body>
 </html>

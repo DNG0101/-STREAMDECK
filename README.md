@@ -139,16 +139,16 @@ If dialogue is clear but music or surround effects seem faint, try **TV stereo**
 
 ### Username and password URL
 
-On a signed-in TV, open **Settings → Username and password link**, re-enter the TV password and choose **Copy password link**. This creates a link in the form `remote.html#user=YOUR_ID&password=YOUR_PASSWORD`. Use the generator for passwords containing special characters. Each phone that opens the URL discovers TVs with that exact username and connects to matching credentials. Successful sign-in replaces the saved remote selection on that browser. The app clears the fragment from the address bar and saves device credentials for subsequent visits.
+On a signed-in TV, open **Settings**, re-enter the TV password and choose **Copy remote link**. This creates a link in the form `remote.html#user=YOUR_ID&password=YOUR_PASSWORD`. Use the generator for passwords containing special characters. Each phone that opens the URL discovers TVs with that exact username and connects to matching credentials. Successful sign-in replaces the saved remote selection on that browser. The app clears the fragment from the address bar and saves device credentials for subsequent visits.
 
-**Anyone with the original URL can read the password.** Copies may remain in messages, clipboards or browser history. Use a long, unique StreamDeck password. The setup form defaults to a minimum of eight characters. The short password option allows six or seven for compatibility and is less secure. **Revoke link** only revokes key-based links. Remove and re-create the ID with a new password on each matching TV to invalidate password links and remove remembered phones.
+**Anyone with the original URL can read the password.** Copies may remain in messages, clipboards or browser history. Use a long, unique StreamDeck password. The setup form defaults to a minimum of eight characters. The short password option allows six or seven for compatibility and is less secure. **Revoke key link** only revokes key-based links. Remove and re-create the ID with a new password on each matching TV to invalidate password links and remove remembered phones.
 
-### One-tap remote link
+### Revocable key link
 
-1. On a TV with a saved user ID, open **Settings → Copy remote link**. If clipboard access is unavailable, copy the selected URL. Keep the TV page open.
+1. On a TV with a saved user ID, open **Settings → Revocable key link → Copy key link**. If clipboard access is unavailable, copy the selected URL. Keep the TV page open.
 2. Send the link privately to a trusted phone. Opening it connects directly to that TV. The link includes the public ID, TV identifier and a separate random access key in the URL fragment. The phone removes the fragment from its address bar and saves a device credential after authentication. It replaces the previous remote pairing or group on that phone. Other app settings and favourites are preserved.
 3. For later use, open the ordinary remote page in the same browser. You can reuse the original link on other phones. Anyone who obtains a copy can control this TV. Avoid sharing it publicly or pasting it into a shared document.
-4. **Revoke link** invalidates the link and removes all phones paired through it. Password and QR connections are independent. **Forget all phones** also revokes the link. Copy again after revocation to issue a new one. A phone offline during revocation may need to forget the old pairing locally.
+4. **Revoke key link** invalidates the link and removes all phones paired through it. Password and QR connections are independent. **Forget all phones** also revokes the link. Copy again after revocation to issue a new one. A phone offline during revocation may need to forget the old pairing locally.
 
 For grouped TV control, sign in through the active list. For a single-use invitation, choose QR pairing.
 

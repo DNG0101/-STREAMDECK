@@ -46,7 +46,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
  async function copy(p){
    await p.click("#playerSettings");
    await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:undefined}));
-   await p.click("#copyInvite");
+   await p.click("#keyOptions summary");
+   await p.click("#copyKey");
    await p.waitForSelector("#manualInvite");
    const href=await p.inputValue("#manualInvite");
    assert(!decodeURIComponent(href).includes(password));
@@ -60,7 +61,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
  await b.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
    writeText:async value=>{window.lastCopy=value;}
  }}));
- await b.click("#copyInvite");
+ await b.click("#keyOptions summary");
+ await b.click("#copyKey");
  await b.waitForSelector('#inviteStatus:text("Copied")');
  assert(await b.evaluate(href=>window.lastCopy===href,second));
  await b.click("#closeAccount");
@@ -103,6 +105,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
  await m.waitForSelector('#status:text("DISCONNECTED")');
  assert.equal(await m.evaluate(k=>localStorage[k],key),prior);
  await b.click("#playerSettings");
+ await b.click("#keyOptions summary");
  await b.click("#revokeInvite");
  await b.click("#revokeInvite");
  await n.waitForSelector('#status:text("DISCONNECTED")');
