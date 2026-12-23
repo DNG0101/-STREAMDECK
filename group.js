@@ -1,5 +1,5 @@
-import {signIn,resumeMember} from "./link.js?v=tv17shared";
-import {validName} from "./accounts.js?v=tv17shared";
+import {signIn,resumeMember} from "./link.js?v=tv18invite";
+import {validName} from "./accounts.js?v=tv18invite";
 
 const key="streamdeck:remote:group:v1";
 const id=s=>typeof s==="string" && /^[0-9a-f]{32}$/.test(s);
@@ -29,7 +29,10 @@ export function group({name,tag,members=[]},ui){
   let primary,closed=false,saved=true,mic=false,queue=[],password="",checking=0;
   function persist(){
     try{
-      if(trusted.size)localStorage.setItem(key,JSON.stringify({name,tag,members:[...trusted.values()]}));
+      if(trusted.size){
+        localStorage.setItem(key,JSON.stringify({name,tag,members:[...trusted.values()]}));
+        localStorage.removeItem("streamdeck:remote:v4:phone");
+      }
       else localStorage.removeItem(key);
       saved=true;
     }catch{saved=false;}

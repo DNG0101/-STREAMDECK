@@ -1,6 +1,6 @@
 // Only rendezvous uses PeerJS. Commands travel directly over WebRTC.
-import {options,presence} from "./presence.js?v=tv17shared";
-import {account,challenge,verify,opaque} from "./accounts.js?v=tv17shared";
+import {options,presence} from "./presence.js?v=tv18invite";
+import {account,challenge,verify,opaque,validName} from "./accounts.js?v=tv18invite";
 const $ = key => document.getElementById(key);
 const id = () => crypto.randomUUID().replaceAll("-", "");
 const valid = value => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
@@ -17,9 +17,10 @@ function remember(role, credentials) {
     return true;
   } catch { return false; }
 }
-function forget(role, target) {
+function forget(role, target,device) {
   try {
-    if (read(role)?.target === target) localStorage.removeItem(storageKey(role));
+    const saved=read(role);
+    if(saved?.target===target&&(!device||device===saved.device))localStorage.removeItem(storageKey(role));
   } catch {}
 }
 
@@ -39,6 +40,7 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
   credentials.device ||= id();
   let sequence=0,stateVersion=0;
   const login=!!password;
+  const openingLink=()=>credentials.quick===true&&!paired;
   let peer, channel, pending, retry, deadline, heartbeat, opening;
   let closed = false, paused = false, attempts = 0, paired = restored;
   let lastSeen = Date.now(), lastTick = Date.now();
@@ -67,7 +69,7 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
     events.abort();
     clearTimeout(deadline);
     clearInterval(heartbeat);
-    if(!managed) forget(role, target);
+    if(!managed&&paired) forget(role, target,credentials.device);
     $("code")?.replaceChildren();
     callbacks.ended(reason);
     // Allow the final unpair packet to drain before closing the channel.
@@ -92,6 +94,7 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
     if (channel === conn) channel = null;
     if (pending === conn) pending = null;
     conn.close();
+    if(openingLink())return finish("Link unavailable. Check that the TV is online and the link is still active.",false);
     if(login&&!paired)return finish("Could not sign in. Check the password or try again.",false);
     schedule();
   }
@@ -107,7 +110,14 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
     lastTick = lastSeen = Date.now();
     $("code")?.replaceChildren();
     if(managed) callbacks.ready(credentials);
-    else callbacks.ready(remember(role, credentials));
+    else {
+      const saved=remember(role,credentials);
+      if(saved){
+        // Replace a previous group only after the new TV proves its identity.
+        try{localStorage.removeItem("streamdeck:remote:group:v1");}catch{}
+      }
+      callbacks.ready(saved);
+    }
   }
 
   function watch(conn, owner) {
@@ -125,7 +135,7 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
     const context=()=>[target,owner.id,device,credentials.name].join(":");
     conn.on("open",async()=>{
       if(!current())return;
-      if(!password)return conn.send({hello:nonce,device:credentials.device});
+      if(!password)return conn.send({hello:nonce,device:credentials.device,quick:openingLink()});
       try{
         device=credentials.device;
         const api=await opaque();
@@ -171,6 +181,9 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
           if(login && !paired)return conn.close();
           if (!transcript && valid(data.nonce)) {
             transcript = [target, credentials.device, nonce, data.nonce].join(".");
+            if(openingLink()){
+              credentials.secret=await deviceSecret(credentials.secret,target,"remote-link-v1",credentials.device,credentials.name);
+            }
             if (data.auth !== await proof(credentials.secret, "player." + transcript)) return conn.close();
             const auth = await proof(credentials.secret, "phone." + transcript);
             if (current()) conn.send({ auth });
@@ -241,7 +254,11 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
   listen(window, "pagehide", () => { paused = true; dispose(); });
   listen(window, "pageshow", e => { if (e.persisted) { paused = false; wake(); } });
   if(!managed) listen(window, "storage", e => {
-    if ((e.key === null || e.key === storageKey(role)) && read(role)?.target !== target) finish("Pairing changed in another tab", false);
+    if(paired&&(e.key===null||e.key===storageKey(role))){
+      const next=read(role);
+      if(next?.target!==target||next.device!==credentials.device||next.secret!==credentials.secret)
+        finish("Pairing changed in another tab",false);
+    }
   });
   heartbeat = setInterval(() => {
     if (channel && !channel.open) lost(channel);
@@ -253,7 +270,7 @@ function phone(credentials, callbacks, restored, password="", managed=false) {
     if(!document.hidden && now-lastSeen>30000)lost(channel);
     else send({ ping: true });
   }, 8000);
-  if (!paired) deadline = setTimeout(() => finish(login?"Player unavailable. Please retry.":"Pairing expired. Scan a new code."),login?35000:120000);
+  if (!paired) deadline = setTimeout(() => finish(login||openingLink()?"Player unavailable. Please retry.":"Pairing expired. Scan a new code."),login||openingLink()?35000:120000);
   import("./vendor/peerjs-1.5.4.min.js").then(start).catch(() => {
     if (active()) callbacks.waiting?.("Cannot load peer support. Reload the page.");
   });
@@ -268,7 +285,7 @@ async function deviceSecret(key,target,peer,device,name){
 async function showCode({ target, secret }) {
   const { default: qrcode } = await import("./vendor/qrcode-1.4.4.min.js");
   if (!$("pairing").open) return;
-  const url = new URL("./remote.html?v=tv17shared", location.href);
+  const url = new URL("./remote.html?v=tv18invite", location.href);
   url.hash = target + "." + secret;
   const qr = qrcode(0, "M");
   qr.addData(url.href);
@@ -278,6 +295,21 @@ async function showCode({ target, secret }) {
   img.src = qr.createDataURL(6, 24);
   $("code").replaceChildren(img);
   $("pairStatus").textContent = "Scan within two minutes. Pair only on trusted devices.";
+}
+
+// Consume the fragment before restoring a saved phone. Never send the link
+// password in the HTTP request or include it in PeerJS metadata.
+export function openInvite(callbacks,fragment){
+  const params=new URLSearchParams(fragment.slice(1));
+  const target=params.get("tv"),name=params.get("user"),secret=params.get("key");
+  if(params.get("join")!=="1"||!valid(target)||!validName(name)||!valid(secret)||
+     [...params.keys()].length!==4){
+    callbacks.ended("Invalid remote link. Ask the TV owner for a new one.");
+    return;
+  }
+  const prior=read("phone");
+  const device=prior?.quick&&prior.target===target&&valid(prior.device)?prior.device:id();
+  return phone({target,name,device,secret,quick:true},callbacks,false);
 }
 
 export function join(callbacks) {
@@ -321,7 +353,7 @@ export function host(ui,restore=false){
   const saved=restore?loadRoster(profile):null;
   if(restore&&!profile&&!saved)return null;
   const target=profile?.target||saved?.target||id();
-  const devices=new Map(saved?.devices.map(d=>[d.device,d]));
+  const devices=new Map(saved?.devices.filter(d=>!d.quick||valid(profile?.inviteKey)).map(d=>[d.device,d]));
   const live=new Map(),pending=new Set(),attempts=[];
   let peer,listing,retry,opening,qrTimeout,invite,closed=false,paused=false,delay=800;
   let generation=0,stateVersion=0,queue=Promise.resolve(),lastTick=Date.now();
@@ -336,8 +368,8 @@ export function host(ui,restore=false){
     }catch{return false;}
   }
   function roster(){
-    ui.roster([...devices.values()].map(({device,label,blocked})=>({
-      device,label:label||"Phone "+device.slice(0,6),blocked:!!blocked,online:live.has(device)
+    ui.roster([...devices.values()].map(({device,label,blocked,quick})=>({
+      device,quick:!!quick,label:label||"Phone "+device.slice(0,6),blocked:!!blocked,online:live.has(device)
     })),maxOnline,maxSaved);
   }
   function drop(p){
@@ -417,7 +449,7 @@ export function host(ui,restore=false){
     p.timeout=setTimeout(reject,25000);
     conn.on("close",()=>drop(p));
     conn.on("error",reject);
-    let busy=false,loginState,transcript,secret,fromQR=false;
+    let busy=false,loginState,transcript,secret,fromQR=false,inviteKey;
     const current=()=>!closed&&!paused&&p.generation===generation&&peer===owner&&conn.open;
     const available=()=>live.has(p.device)||live.size<maxOnline;
     conn.on("data",async data=>{
@@ -459,8 +491,14 @@ export function host(ui,restore=false){
             return;
           }
           if(!valid(data.hello))return reject();
-          fromQR=!known;
-          secret=known?.secret||invite;
+          if(data.quick===true){
+            inviteKey=profile?.inviteKey;
+            if(!valid(inviteKey)||(known&&!known.quick))return reject();
+            secret=await deviceSecret(inviteKey,target,"remote-link-v1",p.device,profile.name);
+          }else{
+            fromQR=!known;
+            secret=known?.secret||invite;
+          }
           if(!secret)return reject();
           const nonce=id();
           transcript=[target,p.device,data.hello,nonce].join(".");
@@ -478,7 +516,10 @@ export function host(ui,restore=false){
         }else if(!transcript||data.auth!==await proof(secret,"phone."+transcript))return reject();
         if(!current()||!pending.has(p)||!available())return reject();
         const known=devices.get(p.device);
-        if(fromQR||loginState){
+        if(inviteKey){
+          if(inviteKey!==profile?.inviteKey||(!known&&devices.size>=maxSaved)||
+             (known&&(!known.quick||known.blocked||known.secret!==secret)))return reject();
+        }else if(fromQR||loginState){
           if(known||devices.size>=maxSaved||(fromQR&&secret!==invite))return reject();
         }else if(!known||known.blocked||known.secret!==secret)return reject();
         conn.send({accepted:true,binding});
@@ -487,7 +528,7 @@ export function host(ui,restore=false){
         pending.delete(p);
         const old=live.get(p.device);
         if(old)drop(old);
-        devices.set(p.device,known||{device:p.device,secret});
+        devices.set(p.device,known||{device:p.device,secret,quick:!!inviteKey});
         live.set(p.device,p);
         old?.conn.close();
         roster();
@@ -565,7 +606,11 @@ export function host(ui,restore=false){
     enable(record){
       if(record.target!==target||closed)return;
       if(profile?.suffix!==record.suffix){listing?.();listing=null;}
+      const revoked=profile?.inviteKey&&profile.inviteKey!==record.inviteKey;
       profile=record;
+      if(revoked){
+        for(const item of [...devices.values()])if(item.quick)remove(item.device);
+      }
       advertise();
     },
     edit(device,changes){

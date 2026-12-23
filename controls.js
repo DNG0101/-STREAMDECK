@@ -1,8 +1,8 @@
-import {publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv17shared";
+import {updateInvite,publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv18invite";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
-import { host } from "./link.js?v=tv17shared";
+import { host } from "./link.js?v=tv18invite";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -545,7 +545,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     $("deviceList").replaceChildren(...rows.map(row=>{
       const item=document.createElement("div"),name=document.createElement("strong");
       item.dataset.phone=row.device.slice(0,6);
-      name.textContent=row.label+" · "+(row.blocked?"Paused":row.online?"Connected":"Offline");
+      name.textContent=row.label+(row.quick?" · Link":"")+" · "+(row.blocked?"Paused":row.online?"Connected":"Offline");
       name.title="Phone "+item.dataset.phone;
       item.append(name);
       const action=(text,fn)=>{
@@ -651,6 +651,8 @@ export function setupControls(state, play, setMode, setFavorite) {
   function renderSettings(){
     const revision=++settingsRevision;
     const profile=account();
+    resetInvite();
+    $("revokeInvite").hidden=!profile?.inviteKey;
     $("accountForm").hidden=!!profile;
     $("accountInfo").hidden=!profile;
     $("activeId").textContent=profile?profile.name+(profile.tag?" · "+profile.tag:""):"";
@@ -681,8 +683,53 @@ export function setupControls(state, play, setMode, setFavorite) {
     settings.showModal();
     if(!account()&&!link?.paired)$("playerId").focus();
   };
-  $("closeAccount").onclick=()=>settings.close();
-  settings.onclose=()=>$("accountForm").reset();
+  $("closeAccount").onclick=()=>{resetInvite();settings.close();};
+  function resetInvite(){
+    $("manualInvite").value="";
+    $("manualInvite").hidden=true;
+    $("inviteStatus").textContent="";
+    $("revokeInvite").textContent="Revoke link";
+  }
+  settings.onclose=()=>{$("accountForm").reset();resetInvite();};
+  $("copyInvite").onclick=async()=>{
+    resetInvite();
+    let profile;
+    try{
+      profile=updateInvite(true);
+      link?.enable(profile);
+      $("revokeInvite").hidden=false;
+    }catch{
+      $("inviteStatus").textContent="Could not save the link. Check browser storage.";
+      return;
+    }
+    const url=new URL("./remote.html?v=tv18invite",location.href);
+    url.hash=new URLSearchParams({join:"1",user:profile.name,tv:profile.target,key:profile.inviteKey}).toString();
+    try{
+      await navigator.clipboard.writeText(url.href);
+      if(settings.open&&account()?.inviteKey===profile.inviteKey)
+        $("inviteStatus").textContent="Copied. Send only to trusted phones.";
+    }catch{
+      if(!settings.open||account()?.inviteKey!==profile.inviteKey)return;
+      const field=$("manualInvite");
+      field.value=url.href;
+      field.hidden=false;
+      field.select();
+      $("inviteStatus").textContent="Copy the selected private link.";
+    }
+  };
+  $("revokeInvite").onclick=()=>{
+    if($("revokeInvite").textContent==="Revoke link"){
+      $("revokeInvite").textContent="Confirm revocation";
+      $("inviteStatus").textContent="This also disconnects all phones paired with this link.";
+      return;
+    }
+    try{
+      const profile=updateInvite(false);
+      link?.enable(profile);
+      renderSettings();
+      $("inviteStatus").textContent="Link revoked. Copy again to create a new link.";
+    }catch{$("inviteStatus").textContent="Could not revoke the link. Check browser storage.";}
+  };
   $("accountForm").onsubmit=async e=>{
     e.preventDefault();
     const name=$("playerId").value.trim();
@@ -721,8 +768,17 @@ export function setupControls(state, play, setMode, setFavorite) {
     renderSettings();
   });
   $("forgetAll").onclick=()=>{
-    if($("forgetAll").textContent==="Confirm forget all")link?.close();
-    else $("forgetAll").textContent="Confirm forget all";
+    if($("forgetAll").textContent!=="Confirm forget all"){
+      $("forgetAll").textContent="Confirm forget all";
+      if(account()?.inviteKey)$("inviteStatus").textContent="This will also revoke the remote link.";
+      return;
+    }
+    if(account()?.inviteKey){
+      try{link?.enable(updateInvite(false));}
+      catch{$("inviteStatus").textContent="Cannot revoke the link. Check browser storage.";return;}
+    }
+    link?.close();
+    renderSettings();
   };
   $("addPhone").onclick=()=>{settings.close();pairPhone();};
   pair.onclick=()=>{

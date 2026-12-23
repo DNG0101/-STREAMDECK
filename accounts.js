@@ -7,6 +7,16 @@ export function account(){
     if(validName(value?.name)&&/^[a-f0-9]{32}$/.test(value.target)&&value.registrationRecord&&value.serverSetup)return value;
   } catch {}
 }
+// The reusable invite has its own random credential. Rotating it never
+// requires the account password and leaves password and QR pairings intact.
+export function updateInvite(enable){
+  const profile=account();
+  if(!profile)throw Error("No active TV account");
+  if(enable)profile.inviteKey ||= crypto.randomUUID().replaceAll("-","");
+  else delete profile.inviteKey;
+  localStorage.setItem(key,JSON.stringify(profile));
+  return profile;
+}
 export function removeAccount(){localStorage.removeItem(key);}
 export function watchAccount(fn){
   window.addEventListener("storage",e=>{if(!e.key||e.key===key)fn();});

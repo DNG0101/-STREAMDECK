@@ -27,6 +27,7 @@ jobs:
           node tests/online.cjs
           node tests/group.cjs
           node tests/phones.cjs
+          node tests/invite.cjs
       - name: Verify local recognition with synthetic speech
         run: |
           sudo apt-get update -qq

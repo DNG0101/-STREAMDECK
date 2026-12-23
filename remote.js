@@ -1,8 +1,10 @@
 import {voicePanel} from "./voice.js?v=tv11speech";
-import {presence} from "./presence.js?v=tv17shared";
-import {directory,group,savedGroup} from "./group.js?v=tv17shared";
-import {groupTag,publicTV,sharedSuffix} from "./accounts.js?v=tv17shared";
-import { join } from "./link.js?v=tv17shared";
+import {presence} from "./presence.js?v=tv18invite";
+import {directory,group,savedGroup} from "./group.js?v=tv18invite";
+import {groupTag,publicTV,sharedSuffix} from "./accounts.js?v=tv18invite";
+import { join,openInvite } from "./link.js?v=tv18invite";
+let incoming=location.hash.startsWith("#join=")?location.hash:"";
+if(incoming)history.replaceState(null,"",location.pathname+location.search);
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
 const keys = document.querySelector("fieldset");
@@ -44,7 +46,7 @@ awake.onchange = syncLock;
 document.addEventListener("visibilitychange", syncLock);
 // A camera can reuse the existing tab and change only its URL fragment.
 window.addEventListener("hashchange", () => {
-  if (/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash)) location.reload();
+  if (location.hash.startsWith("#join=")||/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash)) location.reload();
 });
 const guide = $("guide"), choices = $("choices"), search = $("findChannel");
 let starred = false, playlistVersion, scrollPosition = 0;
@@ -336,6 +338,12 @@ const callbacks={
 const remembered=savedGroup();
 const qr=/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash);
 function restore(){
+  if(incoming){
+    const fragment=incoming;
+    incoming="";
+    $("feedback").textContent="Connecting to the TV in your link…";
+    return openInvite(callbacks,fragment);
+  }
   if(qr)return join(callbacks);
   try{if(localStorage.getItem("streamdeck:remote:v4:phone"))return join(callbacks);}catch{}
   return remembered?group(remembered,callbacks):join(callbacks);

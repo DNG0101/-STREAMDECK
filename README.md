@@ -137,6 +137,15 @@ The player keeps the original audio path for normal playback. When a surround so
 
 If dialogue is clear but music or surround effects seem faint, try **TV stereo**. It mixes the channels into two speaker outputs. Boost shares that same output. **Original audio** restarts the channel without processing. Changing channels removes the previous processing graph. Some external providers only allow native audio. No player can recreate a missing music track that was omitted upstream.
 
+### One-tap remote link
+
+1. On a TV with a saved user ID, open **Settings → Copy remote link**. If clipboard access is unavailable, copy the selected URL. Keep the TV page open.
+2. Send the link privately to a trusted phone. Opening it connects directly to that TV. The link includes the public ID, TV identifier and a separate random access key in the URL fragment. The phone removes the fragment from its address bar and saves a device credential after authentication. It replaces the previous remote pairing or group on that phone. Other app settings and favourites are preserved.
+3. For later use, open the ordinary remote page in the same browser. You can reuse the original link on other phones. Anyone who obtains a copy can control this TV. Avoid sharing it publicly or pasting it into a shared document.
+4. **Revoke link** invalidates the link and removes all phones paired through it. Password and QR connections are independent. **Forget all phones** also revokes the link. Copy again after revocation to issue a new one. A phone offline during revocation may need to forget the old pairing locally.
+
+For grouped TV control, sign in through the active list. For a single-use invitation, choose QR pairing.
+
 ### Connect a phone without scanning
 
 1. On the player, open the gear in the top bar. Choose a public nickname (3–32 letters, digits, hyphens, dots or underscores) and a unique password of at least eight characters. Select **Enable remote sign-in**.
