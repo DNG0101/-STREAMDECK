@@ -8,7 +8,7 @@
     <title>Streamdeck IPTV</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a45'/%3E%3Cpath d='M18 19h28v7H37v20h-9V26H18z' fill='white'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="controls.css?v=tv20copy">
+    <link rel="stylesheet" href="controls.css?v=tv21direct">
   </head>
   <body>
     <div class="app-shell">
@@ -201,6 +201,8 @@
         <label class="shareOption"><input type="checkbox" id="allowShort"> Allow a short 6–7 character password (less secure)</label>
         <label class="shareOption"><input type="checkbox" id="shareNew"> Use a shared public suffix</label>
         <p>Matching IDs and passwords will appear together. Anyone who sees a shared suffix can check password guesses offline. Use a long, randomly generated password unique to StreamDeck.</p>
+        <label class="shareOption"><input type="checkbox" id="saveCopy" checked> Remember password for one-tap copying</label>
+        <p>Anyone using this TV browser can copy the password. Only enable this on a trusted device.</p>
         <button class="button button-primary" id="saveAccount">Enable remote sign-in</button>
       </form>
       <div id="accountInfo" hidden>
@@ -208,9 +210,14 @@
           <h3>Remote link for <span id="linkUser"></span></h3>
           <p id="passwordWarning">Anyone with this link can read your password and control all matching TVs. Only share it with trusted people.</p>
           <form id="passwordLinkForm" class="account-fields" autocomplete="off">
-            <label>Re-enter TV password<input type="password" required maxlength="128" id="linkPassword" autocomplete="off" aria-describedby="passwordWarning"></label>
+            <div id="copySetup" hidden>
+              <p>This browser has no saved password for copying. Enter it or paste your existing password link once.</p>
+              <label>Password or password link<input type="password" maxlength="2048" id="linkPassword" autocomplete="off" aria-describedby="passwordWarning" disabled></label>
+              <label class="shareOption"><input type="checkbox" id="rememberCopy" checked> Remember on this trusted TV for next time</label>
+            </div>
             <button class="button button-primary" id="copyInvite" type="submit">Copy remote link</button>
           </form>
+          <button type="button" class="button button-quiet" id="forgetCopy" hidden>Forget saved password</button>
           <details id="keyOptions">
             <summary>Revocable key link</summary>
             <p>For this TV only. Revoking this key leaves password links active. To invalidate a password link, change the password on each matching TV.</p>
@@ -254,6 +261,6 @@
       <button class="button button-primary" id="closeAboutButton" type="button">Close</button>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script type="module" src="app.js?v=tv20copy"></script>
+    <script type="module" src="app.js?v=tv21direct"></script>
   </body>
 </html>

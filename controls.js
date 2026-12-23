@@ -1,3 +1,4 @@
+import {rememberCopy,readCopy,forgetCopy} from "./copy-store.js?v=tv21direct";
 import {matchesPassword,updateInvite,publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv20copy";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
@@ -647,11 +648,34 @@ export function setupControls(state, play, setMode, setFavorite) {
   if(!link)roster([],10,25);
   const settings=$("accountDialog"),save=$("saveAccount"),remove=$("removeAccount");
   $("remoteAddress").textContent=$("remoteAddress").href;
-  let settingsRevision=0;
+  let settingsRevision=0,copyPassword="";
+  function showCopyMode(value){
+    copyPassword=value;
+    $("copySetup").hidden=!!value;
+    $("linkPassword").disabled=!!value;
+    $("linkPassword").required=!value;
+    $("forgetCopy").hidden=!value;
+    $("copyInvite").disabled=false;
+  }
+  function passwordFromInput(value,profile){
+    try{
+      const url=new URL(value);
+      const fields=new URLSearchParams(url.hash.slice(1));
+      if(url.origin===location.origin&&url.pathname===new URL("./remote.html",location.href).pathname&&
+         fields.get("user")===profile.name&&fields.has("password"))return fields.get("password");
+    }catch{}
+    return value;
+  }
   function renderSettings(){
     const revision=++settingsRevision;
     const profile=account();
     resetInvite();
+    copyPassword="";
+    $("copyInvite").disabled=true;
+    $("copySetup").hidden=$("forgetCopy").hidden=true;
+    if(profile)readCopy(profile).catch(()=>"").then(value=>{
+      if(settingsRevision===revision&&settings.open)showCopyMode(value);
+    });
     $("linkUser").textContent=profile?.name||"";
     $("passwordLinkForm").reset();
     $("revokeInvite").hidden=!profile?.inviteKey;
@@ -702,6 +726,8 @@ export function setupControls(state, play, setMode, setFavorite) {
   $("allowShort").onchange=lengthRule;
   $("linkPassword").oninput=resetInvite;
   settings.onclose=()=>{
+    settingsRevision++;
+    copyPassword="";
     $("accountForm").reset();
     lengthRule();
     $("keyOptions").open=false;
@@ -727,10 +753,12 @@ export function setupControls(state, play, setMode, setFavorite) {
     resetInvite();
     $("keyOptions").open=false;
     const profile=account(),revision=copyRevision;
-    const password=$("linkPassword").value;
+    const password=copyPassword||passwordFromInput($("linkPassword").value,profile);
+    const remember=!copyPassword&&$("rememberCopy").checked;
     $("passwordLinkForm").reset();
     try{
-      const matched=await matchesPassword(profile,password);
+      if(!profile)return;
+      const matched=copyPassword||await matchesPassword(profile,password);
       if(revision!==copyRevision||!settings.open)return;
       if(!matched){
         $("inviteStatus").textContent="Password does not match this TV.";
@@ -738,10 +766,34 @@ export function setupControls(state, play, setMode, setFavorite) {
       }
       const url=new URL("./remote.html",location.href);
       url.hash=new URLSearchParams({user:profile.name,password}).toString();
-      await copyURL(url,revision);
+      const copied=copyURL(url,revision);
+      if(remember){
+        try{
+          await rememberCopy(profile,password);
+          if(settings.open&&revision===copyRevision)showCopyMode(password);
+        }catch{
+          await copied;
+          if(settings.open&&revision===copyRevision)$("inviteStatus").textContent+=" Could not remember the password in this browser.";
+          return;
+        }
+      }
+      await copied;
     }catch{
       if(revision===copyRevision)$("inviteStatus").textContent="Unable to verify this TV password.";
     }
+  };
+  $("forgetCopy").onclick=async()=>{
+    const profile=account();
+    if(!profile)return;
+    resetInvite();
+    const revision=copyRevision;
+    try{
+      await forgetCopy(profile);
+      if(revision!==copyRevision||!settings.open)return;
+      showCopyMode("");
+      $("rememberCopy").checked=false;
+      $("inviteStatus").textContent="Saved copy removed. Existing links still work.";
+    }catch{$("inviteStatus").textContent="Could not remove the copy. Check browser storage.";}
   };
   $("copyKey").onclick=async()=>{
     $("passwordLinkForm").reset();
@@ -787,7 +839,9 @@ export function setupControls(state, play, setMode, setFavorite) {
     save.disabled=true;
     $("accountNote").textContent="Preparing sign-in…";
     try{
-      const profile=await register(name,$("playerPassword").value,link?.target,$("shareNew").checked,$("allowShort").checked);
+      const password=$("playerPassword").value,remember=$("saveCopy").checked;
+      const profile=await register(name,password,link?.target,$("shareNew").checked,$("allowShort").checked);
+      if(remember)await rememberCopy(profile,password).catch(()=>{});
       $("accountForm").reset();
       $("listingState").textContent="Starting discovery…";
       if(link)link.enable(profile);
@@ -798,9 +852,14 @@ export function setupControls(state, play, setMode, setFavorite) {
       $("accountNote").textContent="Could not save your ID. Check browser storage and reload.";
     }
   };
-  remove.onclick=()=>{
+  remove.onclick=async()=>{
     if(remove.textContent==="Remove ID"){remove.textContent="Confirm removal";return;}
-    try{removeAccount();}catch{$("accountNote").textContent="Could not remove this ID.";return;}
+    const profile=account();
+    try{
+      if(profile)await forgetCopy(profile).catch(()=>{});
+      if(account()?.target!==profile?.target)return;
+      removeAccount();
+    }catch{$("accountNote").textContent="Could not remove this ID.";return;}
     link?.close("Remote ID removed",true,true);
     renderSettings();
   };

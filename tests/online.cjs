@@ -87,32 +87,57 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
    await p.click("#playerSettings");
    await p.fill("#playerId","Test-Home");
    if(pw.length<8)await p.check("#allowShort");
+   else await p.uncheck("#saveCopy");
    await p.fill("#playerPassword",pw);
    await p.click("#saveAccount");
    await p.waitForSelector("#accountInfo:not([hidden])");
    const copy=p.getByRole("button",{name:"Copy remote link",exact:true});
    assert(await copy.isVisible());
-   assert(await p.isVisible("#linkPassword"));
+   await p.waitForSelector("#copyInvite:enabled");
    assert(!await p.isVisible("#copyKey"));
    const clipboard=pw.length===6;
    await p.evaluate(enabled=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:enabled?{
      writeText:async text=>{window.testCopy=text;}
    }:undefined}),clipboard);
-   await p.fill("#linkPassword","not the correct password");
-   await copy.click();
-   await p.waitForSelector('#inviteStatus:text("Password does not match")');
-   assert(!await p.evaluate(()=>window.testCopy));
-   assert(await p.isHidden("#manualInvite"));
-   await p.fill("#linkPassword",pw);
-   await copy.click();
+   const expected=url+"remote.html#"+new URLSearchParams({user:"Test-Home",password:pw});
+   if(!clipboard){
+     await p.fill("#linkPassword","not the correct password");
+     await copy.click();
+     await p.waitForSelector('#inviteStatus:text("Password does not match")');
+     assert(!await p.evaluate(()=>window.testCopy));
+     assert(await p.isHidden("#manualInvite"));
+     await p.fill("#linkPassword",expected);
+     await copy.click();
+     await p.waitForSelector("#forgetCopy");
+   }else{
+     assert(await p.isHidden("#linkPassword"));
+     await copy.click();
+   }
    await p.waitForSelector(clipboard?'#inviteStatus:text("Copied")':"#manualInvite");
    const href=clipboard?await p.evaluate(()=>window.testCopy):await p.inputValue("#manualInvite");
-   assert(href===url+"remote.html#"+new URLSearchParams({user:"Test-Home",password:pw}));
+   assert(href===expected);
    assert(!await p.evaluate(()=>JSON.parse(localStorage["streamdeck:account:v1"]).inviteKey));
    console.log("Primary Copy remote link produced exact credential URL via",clipboard?"clipboard":"manual copy");
    assert(!(await p.inputValue("#linkPassword")));
    await p.click("#closeAccount");
    await p.waitForSelector(".channel-item");
+   await p.reload();
+   await p.click("#playerSettings");
+   await p.waitForSelector("#copyInvite:enabled");
+   assert(await p.isHidden("#linkPassword"));
+   await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+     writeText:async value=>{window.testCopy=value;}
+   }}));
+   await copy.click();
+   await p.waitForSelector('#inviteStatus:text("Copied")');
+   assert(await p.evaluate(value=>window.testCopy===value,expected));
+   await p.click("#forgetCopy");
+   await p.waitForSelector("#linkPassword");
+   await p.click("#closeAccount");
+   await p.click("#playerSettings");
+   await p.waitForSelector("#linkPassword");
+   await p.click("#closeAccount");
+   console.log("One-tap password link after reload and removal of saved copy passed");
    return href;
  }
  const c=await open(),d=await open();
