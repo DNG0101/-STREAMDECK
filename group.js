@@ -1,5 +1,5 @@
-import {signIn,resumeMember} from "./link.js?v=tv18invite";
-import {validName} from "./accounts.js?v=tv18invite";
+import {signIn,resumeMember} from "./link.js?v=tv19login";
+import {validName} from "./accounts.js?v=tv19login";
 
 const key="streamdeck:remote:group:v1";
 const id=s=>typeof s==="string" && /^[0-9a-f]{32}$/.test(s);

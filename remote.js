@@ -1,9 +1,10 @@
 import {voicePanel} from "./voice.js?v=tv11speech";
-import {presence} from "./presence.js?v=tv18invite";
-import {directory,group,savedGroup} from "./group.js?v=tv18invite";
-import {groupTag,publicTV,sharedSuffix} from "./accounts.js?v=tv18invite";
-import { join,openInvite } from "./link.js?v=tv18invite";
-let incoming=location.hash.startsWith("#join=")?location.hash:"";
+import {presence} from "./presence.js?v=tv19login";
+import {directory,group,savedGroup} from "./group.js?v=tv19login";
+import {validName,groupTag,publicTV,sharedSuffix} from "./accounts.js?v=tv19login";
+import { join,openInvite } from "./link.js?v=tv19login";
+const passwordFragment=hash=>/^#(?:user|password)=/.test(hash);
+let incoming=passwordFragment(location.hash)||location.hash.startsWith("#join=")?location.hash:"";
 if(incoming)history.replaceState(null,"",location.pathname+location.search);
 const $ = id => document.getElementById(id);
 const key = action => document.querySelector('[data-act="' + action + '"]');
@@ -46,7 +47,7 @@ awake.onchange = syncLock;
 document.addEventListener("visibilitychange", syncLock);
 // A camera can reuse the existing tab and change only its URL fragment.
 window.addEventListener("hashchange", () => {
-  if (location.hash.startsWith("#join=")||/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash)) location.reload();
+  if (passwordFragment(location.hash)||location.hash.startsWith("#join=")||/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash)) location.reload();
 });
 const guide = $("guide"), choices = $("choices"), search = $("findChannel");
 let starred = false, playlistVersion, scrollPosition = 0;
@@ -335,12 +336,66 @@ const callbacks={
     scan();
   }
 };
+// Discover by exact ID. Each candidate must complete the normal OPAQUE login.
+// Never pass a password to the discovery service or store it on the phone.
+async function connectPassword(fragment){
+  const token=++attempt;
+  signing=true;
+  $("leave").hidden=false;
+  $("leave").textContent="Cancel";
+  $("feedback").textContent="Finding matching TVs…";
+  const params=new URLSearchParams(fragment.slice(1));
+  fragment="";
+  const name=params.get("user");
+  let password=params.get("password");
+  if([...params].length!==2||!validName(name)||!password||password.length>128)
+    return callbacks.ended("Invalid password link. Copy it again from TV settings.");
+  params.delete("password");
+  try{
+    const tag=await groupTag(name,password);
+    const suffix=await sharedSuffix(name,tag);
+    if(attempt!==token)return;
+    let settle;
+    const timeout=setTimeout(()=>{
+      if(attempt===token)callbacks.ended("No matching TV found. Keep the TV open and check the link.");
+    },25000);
+    const stop=presence(null,rows=>{
+      if(token!==attempt)return;
+      clearTimeout(settle);
+      const sameName=rows.filter(row=>row.name===name);
+      if(!sameName.length)return;
+      const candidates=sameName.filter(row=>!row.suffix||row.suffix===suffix);
+      settle=setTimeout(()=>{
+        if(token!==attempt)return;
+        if(!candidates.length)return callbacks.ended("No matching group. Check the password link.");
+        const pw=password;
+        stopScan();
+        $("feedback").textContent="Connecting to "+name+"…";
+        const existing=remembered?.name===name&&remembered.tag===tag?remembered.members:[];
+        link=group({name,tag,members:existing},callbacks);
+        link.add(candidates,pw);
+      },800);
+    });
+    stopDiscovery=()=>{
+      password="";
+      clearTimeout(timeout);
+      clearTimeout(settle);
+      stop();
+    };
+  }catch{
+    if(token===attempt)callbacks.ended("Unable to open password link. Try signing in manually.");
+  }
+}
 const remembered=savedGroup();
 const qr=/^#[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash);
 function restore(){
   if(incoming){
     const fragment=incoming;
     incoming="";
+    if(passwordFragment(fragment)){
+      connectPassword(fragment);
+      return;
+    }
     $("feedback").textContent="Connecting to the TV in your link…";
     return openInvite(callbacks,fragment);
   }

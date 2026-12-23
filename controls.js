@@ -1,8 +1,8 @@
-import {updateInvite,publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv18invite";
+import {groupTag,updateInvite,publicTV,shareGroup,validSuffix,account,removeAccount,register,validName,watchAccount} from "./accounts.js?v=tv19login";
 import {voicePanel} from "./voice.js?v=tv11speech";
 import {normalize} from "./voice-commands.js?v=tv11speech";
 import { setupNavigation } from "./navigation.js?v=tv11speech";
-import { host } from "./link.js?v=tv18invite";
+import { host } from "./link.js?v=tv19login";
 
 export function adjacent(list, current, step) {
   const i = list.indexOf(current);
@@ -684,13 +684,68 @@ export function setupControls(state, play, setMode, setFavorite) {
     if(!account()&&!link?.paired)$("playerId").focus();
   };
   $("closeAccount").onclick=()=>{resetInvite();settings.close();};
+  let copyRevision=0;
   function resetInvite(){
+    copyRevision++;
     $("manualInvite").value="";
     $("manualInvite").hidden=true;
     $("inviteStatus").textContent="";
     $("revokeInvite").textContent="Revoke link";
   }
-  settings.onclose=()=>{$("accountForm").reset();resetInvite();};
+  function lengthRule(){
+    const min=$("allowShort").checked?6:8;
+    $("playerPassword").minLength=min;
+    $("playerPassword").placeholder="At least "+min+" characters";
+  }
+  $("allowShort").onchange=lengthRule;
+  $("passwordOptions").ontoggle=()=>{
+    if(!$("passwordOptions").open){
+      $("passwordLinkForm").reset();
+      resetInvite();
+    }
+  };
+  settings.onclose=()=>{
+    $("accountForm").reset();
+    lengthRule();
+    $("passwordOptions").open=false;
+    $("passwordLinkForm").reset();
+    resetInvite();
+  };
+  async function copyURL(url,revision){
+    const valid=()=>settings.open&&revision===copyRevision;
+    try{
+      await navigator.clipboard.writeText(url.href);
+      if(valid())$("inviteStatus").textContent="Copied. Send only to trusted phones.";
+    }catch{
+      if(!valid())return;
+      const field=$("manualInvite");
+      field.value=url.href;
+      field.hidden=false;
+      field.select();
+      $("inviteStatus").textContent="Copy the selected private link.";
+    }
+  }
+  $("passwordLinkForm").onsubmit=async e=>{
+    e.preventDefault();
+    resetInvite();
+    const profile=account(),revision=copyRevision;
+    const password=$("linkPassword").value;
+    $("passwordLinkForm").reset();
+    try{
+      if(!profile?.tag)throw Error();
+      const tag=await groupTag(profile.name,password);
+      if(revision!==copyRevision||!settings.open)return;
+      if(tag!==profile.tag){
+        $("inviteStatus").textContent="Password does not match this TV.";
+        return;
+      }
+      const url=new URL("./remote.html",location.href);
+      url.hash=new URLSearchParams({user:profile.name,password}).toString();
+      await copyURL(url,revision);
+    }catch{
+      if(revision===copyRevision)$("inviteStatus").textContent="Unable to verify this TV password.";
+    }
+  };
   $("copyInvite").onclick=async()=>{
     resetInvite();
     let profile;
@@ -702,20 +757,9 @@ export function setupControls(state, play, setMode, setFavorite) {
       $("inviteStatus").textContent="Could not save the link. Check browser storage.";
       return;
     }
-    const url=new URL("./remote.html?v=tv18invite",location.href);
+    const url=new URL("./remote.html?v=tv19login",location.href);
     url.hash=new URLSearchParams({join:"1",user:profile.name,tv:profile.target,key:profile.inviteKey}).toString();
-    try{
-      await navigator.clipboard.writeText(url.href);
-      if(settings.open&&account()?.inviteKey===profile.inviteKey)
-        $("inviteStatus").textContent="Copied. Send only to trusted phones.";
-    }catch{
-      if(!settings.open||account()?.inviteKey!==profile.inviteKey)return;
-      const field=$("manualInvite");
-      field.value=url.href;
-      field.hidden=false;
-      field.select();
-      $("inviteStatus").textContent="Copy the selected private link.";
-    }
+    await copyURL(url,copyRevision);
   };
   $("revokeInvite").onclick=()=>{
     if($("revokeInvite").textContent==="Revoke link"){
@@ -744,7 +788,7 @@ export function setupControls(state, play, setMode, setFavorite) {
     save.disabled=true;
     $("accountNote").textContent="Preparing sign-in…";
     try{
-      const profile=await register(name,$("playerPassword").value,link?.target,$("shareNew").checked);
+      const profile=await register(name,$("playerPassword").value,link?.target,$("shareNew").checked,$("allowShort").checked);
       $("accountForm").reset();
       $("listingState").textContent="Starting discovery…";
       if(link)link.enable(profile);

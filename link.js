@@ -1,6 +1,6 @@
 // Only rendezvous uses PeerJS. Commands travel directly over WebRTC.
-import {options,presence} from "./presence.js?v=tv18invite";
-import {account,challenge,verify,opaque,validName} from "./accounts.js?v=tv18invite";
+import {options,presence} from "./presence.js?v=tv19login";
+import {account,challenge,verify,opaque,validName} from "./accounts.js?v=tv19login";
 const $ = key => document.getElementById(key);
 const id = () => crypto.randomUUID().replaceAll("-", "");
 const valid = value => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
@@ -285,7 +285,7 @@ async function deviceSecret(key,target,peer,device,name){
 async function showCode({ target, secret }) {
   const { default: qrcode } = await import("./vendor/qrcode-1.4.4.min.js");
   if (!$("pairing").open) return;
-  const url = new URL("./remote.html?v=tv18invite", location.href);
+  const url = new URL("./remote.html?v=tv19login", location.href);
   url.hash = target + "." + secret;
   const qr = qrcode(0, "M");
   qr.addData(url.href);

@@ -137,6 +137,12 @@ The player keeps the original audio path for normal playback. When a surround so
 
 If dialogue is clear but music or surround effects seem faint, try **TV stereo**. It mixes the channels into two speaker outputs. Boost shares that same output. **Original audio** restarts the channel without processing. Changing channels removes the previous processing graph. Some external providers only allow native audio. No player can recreate a missing music track that was omitted upstream.
 
+### Username and password URL
+
+On a signed-in TV, open **Settings → Username and password link**, re-enter the TV password and choose **Copy password link**. This creates a link in the form `remote.html#user=YOUR_ID&password=YOUR_PASSWORD`. Use the generator for passwords containing special characters. Each phone that opens the URL discovers TVs with that exact username and connects to matching credentials. Successful sign-in replaces the saved remote selection on that browser. The app clears the fragment from the address bar and saves device credentials for subsequent visits.
+
+**Anyone with the original URL can read the password.** Copies may remain in messages, clipboards or browser history. Use a long, unique StreamDeck password. The setup form defaults to a minimum of eight characters. The short password option allows six or seven for compatibility and is less secure. **Revoke link** only revokes key-based links. Remove and re-create the ID with a new password on each matching TV to invalidate password links and remove remembered phones.
+
 ### One-tap remote link
 
 1. On a TV with a saved user ID, open **Settings → Copy remote link**. If clipboard access is unavailable, copy the selected URL. Keep the TV page open.

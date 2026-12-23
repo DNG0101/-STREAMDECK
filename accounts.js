@@ -27,8 +27,8 @@ export async function opaque(){
   return api;
 }
 function identity(name,target){return "streamdeck-v1/"+target+"/"+name;}
-export async function register(name,password,existingTarget,share=false){
-  if(!validName(name)||password.length<8||password.length>128)throw Error("Invalid credentials");
+export async function register(name,password,existingTarget,share=false,allowShort=false){
+  if(!validName(name)||password.length<(allowShort?6:8)||password.length>128)throw Error("Invalid credentials");
   const {client,server}=await opaque();
   const target=existingTarget||crypto.randomUUID().replaceAll("-","");
   const userIdentifier=identity(name,target),serverSetup=server.createSetup();
